@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Q-Commerce Demand Planning &amp; Stock Optimization Dashboard</title>
+  <meta name="description" content="Interactive Q-Commerce stock planning and demand forecasting dashboard featuring EDA, chronological 5-model benchmarking (Linear Regression, Decomposition MA, Prophet, XGBoost, SARIMA), August 2022 Safety Stock & Reorder Point sizing, and Hub A-E restock recommendations." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root, [data-theme="light"] {
+      --bg: hsl(210, 20%, 98%);
+      --surface: hsl(0, 0%, 100%);
+      --surface-subtle: hsl(210, 20%, 95.5%);
+      --border: hsl(214, 18%, 88%);
+      --border-strong: hsl(214, 18%, 80%);
+      --text: hsl(215, 28%, 14%);
+      --text-muted: hsl(215, 14%, 44%);
+      --primary: hsl(204, 80%, 34%);
+      --primary-fg: hsl(0, 0%, 100%);
+      --success: hsl(156, 66%, 32%);
+      --warning: hsl(32, 88%, 44%);
+      --error: hsl(355, 72%, 48%);
+      --chart-1: hsl(204, 80%, 38%);
+      --chart-2: hsl(160, 66%, 36%);
+      --chart-3: hsl(32, 88%, 48%);
+      --chart-4: hsl(215, 20%, 50%);
+      --chart-5: hsl(350, 70%, 50%);
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 10px 28px rgba(15, 23, 42, 0.14);
+    }
+    [data-theme="dark"] {
+      --bg: hsl(216, 22%, 10%);
+      --surface: hsl(216, 20%, 14%);
+      --surface-subtle: hsl(216, 20%, 18%);
+      --border: hsl(216, 16%, 24%);
+      --border-strong: hsl(216, 16%, 32%);
+      --text: hsl(210, 22%, 94%);
+      --text-muted: hsl(215, 14%, 64%);
+      --primary: hsl(198, 80%, 54%);
+      --primary-fg: hsl(216, 28%, 10%);
+      --success: hsl(156, 64%, 48%);
+      --warning: hsl(36, 92%, 56%);
+      --error: hsl(355, 80%, 62%);
+      --chart-1: hsl(198, 80%, 56%);
+      --chart-2: hsl(158, 66%, 48%);
+      --chart-3: hsl(36, 92%, 58%);
+      --chart-4: hsl(215, 18%, 62%);
+      --chart-5: hsl(352, 78%, 62%);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.5);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    code, .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; font-size: 0.92em; }
+    .num { font-variant-numeric: tabular-nums; }
+
+    .container { max-width: 1280px; margin: 0 auto; padding: 20px 16px 40px; }
+    @media (min-width: 640px) { .container { padding: 28px 24px 48px; } }
+
+    /* Header */
+    .header {
+      display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+      gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 18px;
+    }
+    .eyebrow {
+      font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--text-muted); margin-bottom: 4px;
+    }
+    h1 {
+      font-size: clamp(1.35rem, 2.2vw, 1.75rem); font-weight: 700; letter-spacing: -0.02em;
+      margin: 0 0 6px; color: var(--text); line-height: 1.2;
+    }
+    h2 { font-size: 0.95rem; font-weight: 600; margin: 0; color: var(--text); letter-spacing: -0.01em; }
+    .subtitle { font-size: 13px; color: var(--text-muted); max-width: 720px; margin: 0; }
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    /* Controls & Buttons */
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px;
+      border-radius: 7px; font-size: 12px; font-weight: 600; font-family: inherit;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      cursor: pointer; transition: background 140ms ease, border-color 140ms ease, transform 120ms ease;
+    }
+    .btn:hover { border-color: var(--border-strong); background: var(--surface-subtle); }
+    .btn-primary { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    .btn-primary:hover { opacity: 0.92; background: var(--primary); border-color: var(--primary); }
+    .badge {
+      display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 6px;
+      font-size: 12px; font-weight: 500; background: var(--surface-subtle);
+      border: 1px solid var(--border); color: var(--text);
+    }
+    .badge-champ { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); font-weight: 600; padding: 2px 7px; font-size: 11px; }
+
+    select, input[type="range"] { font-family: inherit; }
+    select {
+      font-size: 12px; padding: 6px 10px; border-radius: 7px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    }
+    input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; }
+
+    /* Tabs */
+    .tab-bar {
+      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px;
+      border-bottom: 1px solid var(--border); margin-bottom: 20px; scrollbar-width: none;
+    }
+    .tab-bar::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      padding: 8px 14px; border-radius: 7px; font-size: 12.5px; font-weight: 600; font-family: inherit;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      white-space: nowrap; cursor: pointer; transition: all 140ms ease;
+    }
+    .tab-btn:hover { background: var(--surface-subtle); }
+    .tab-btn[aria-selected="true"] {
+      background: var(--primary); color: var(--primary-fg); border-color: var(--primary);
+    }
+
+    /* Layout Helpers */
+    .section { display: flex; flex-direction: column; gap: 18px; }
+    .hidden { display: none !important; }
+    .grid { display: grid; gap: 14px; }
+    .grid-2 { grid-template-columns: 1fr; }
+    .grid-3 { grid-template-columns: 1fr; }
+    .grid-4 { grid-template-columns: 1fr; }
+    .grid-6 { grid-template-columns: repeat(2, 1fr); }
+    .grid-12 { grid-template-columns: 1fr; }
+
+    @media (min-width: 640px) {
+      .grid-2 { grid-template-columns: repeat(2, 1fr); }
+      .grid-3 { grid-template-columns: repeat(3, 1fr); }
+      .grid-4 { grid-template-columns: repeat(2, 1fr); }
+      .grid-6 { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (min-width: 1024px) {
+      .grid-4 { grid-template-columns: repeat(4, 1fr); }
+      .grid-6 { grid-template-columns: repeat(6, 1fr); }
+      .grid-12 { grid-template-columns: repeat(12, 1fr); }
+      .span-5 { grid-column: span 5; }
+      .span-7 { grid-column: span 7; }
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 18px; box-shadow: var(--shadow-sm); min-width: 0;
+    }
+    .card-header {
+      display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
+      gap: 10px; margin-bottom: 12px;
+    }
+    .card-sub { font-size: 12px; color: var(--text-muted); margin: 2px 0 0; }
+    .subpanel {
+      background: var(--surface-subtle); border: 1px solid var(--border); border-radius: 8px; padding: 12px;
+    }
+
+    /* KPIs */
+    .kpi-label { font-size: 12px; font-weight: 500; color: var(--text-muted); }
+    .kpi-val { font-size: 1.65rem; font-weight: 700; letter-spacing: -0.025em; margin: 4px 0; line-height: 1.15; }
+    .kpi-meta { font-size: 12px; color: var(--text-muted); }
+    .text-success { color: var(--success); }
+    .text-warning { color: var(--warning); }
+    .text-error { color: var(--error); }
+    .text-primary { color: var(--primary); }
+    .text-chart-1 { color: var(--chart-1); }
+    .text-chart-2 { color: var(--chart-2); }
+    .text-muted { color: var(--text-muted); }
+
+    /* Tables */
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th {
+      text-align: left; font-weight: 600; color: var(--text-muted); padding: 8px 10px;
+      border-bottom: 1px solid var(--border); white-space: nowrap; font-size: 12px;
+    }
+    td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    .tr-highlight { background: var(--surface-subtle); font-weight: 600; }
+    .r { text-align: right; }
+    .nowrap { white-space: nowrap; }
+
+    /* Legend & Segment Controls */
+    .legend {
+      display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--text-muted);
+      padding-top: 10px; margin-top: 8px; border-top: 1px solid var(--border);
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .seg-group {
+      display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden;
+    }
+    .seg-btn {
+      padding: 6px 12px; font-size: 12px; font-weight: 600; font-family: inherit;
+      border: none; border-left: 1px solid var(--border); background: var(--surface); color: var(--text);
+      cursor: pointer; transition: background 120ms ease;
+    }
+    .seg-btn:first-child { border-left: none; }
+    .seg-btn.active { background: var(--primary); color: var(--primary-fg); }
+
+    .chart-box { width: 100%; overflow-x: auto; }
+    .chart-box svg { display: block; width: 100%; height: auto; }
+
+    /* Tooltip */
+    .svg-tip {
+      position: fixed; pointer-events: none; z-index: 80; opacity: 0;
+      transition: opacity 90ms ease; background: var(--surface); color: var(--text);
+      border: 1px solid var(--border-strong); box-shadow: var(--shadow-md);
+      border-radius: 8px; padding: 9px 11px; font-size: 12px; line-height: 1.45; max-width: 260px;
+    }
+    .svg-tip.show { opacity: 1; }
+
+    .footer {
+      margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+      font-size: 12px; color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <div id="tooltip" class="svg-tip"></div>
+
+  <div class="container">
+    <header class="header">
+      <div>
+        <div class="eyebrow">Q-Commerce Supply Chain Analytics • Jan–Jul 2022 Actuals → Aug 2022 Forecast</div>
+        <h1>Stock Planning &amp; Demand Forecasting Control Tower</h1>
+        <p class="subtitle">
+          End-to-end EDA, chronological 5-model benchmarking (Linear Regression, Decomposition MA, Prophet, XGBoost, SARIMA), August 2022 Safety Stock &amp; Reorder Point sizing, and Hub A–E restock allocation.
+        </p>
+      </div>
+      <div class="header-actions">
+        <span class="badge num">1,400 Clean Rows • 10 Categories • 5 Hubs</span>
+        <button id="btn-theme" type="button" class="btn" aria-label="Toggle light and dark theme">Dark Mode</button>
+        <button id="btn-export-master" type="button" class="btn btn-primary">Export Aug 2022 Plan (CSV)</button>
+      </div>
+    </header>
+
+    <nav class="tab-bar" aria-label="Dashboard sections">
+      <button id="nav-overview" class="tab-btn" data-tab="overview" aria-selected="true">1. Executive Overview</button>
+      <button id="nav-eda" class="tab-btn" data-tab="eda" aria-selected="false">2. Cleaning, EDA &amp; Root Cause</button>
+      <button id="nav-models" class="tab-btn" data-tab="models" aria-selected="false">3. Feature Engineering &amp; 5 Models</button>
+      <button id="nav-inventory" class="tab-btn" data-tab="inventory" aria-selected="false">4. Aug 2022 SS, ROP &amp; Restock Plan</button>
+      <button id="nav-hubs" class="tab-btn" data-tab="hubs" aria-selected="false">5. Hub A–E Allocation &amp; Strategy</button>
+    </nav>
+
+    <main>
+      <!-- ==================== TAB 1: EXECUTIVE OVERVIEW ==================== -->
+      <section id="tab-overview" class="section">
+        <div class="grid grid-4">
+          <div class="card">
+            <div class="kpi-label">August 2022 Forecast Demand</div>
+            <div class="kpi-val num">416,706</div>
+            <div class="kpi-meta"><strong class="text-success num">+5.70% MoM</strong> vs Jul <span class="num">394,242</span> units</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Champion-per-Category MAPE</div>
+            <div class="kpi-val num">6.03%</div>
+            <div class="kpi-meta">Beats single-model averages (<span class="num">10.0%–13.5%</span>)</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Network Safety Stock &amp; ROP</div>
+            <div class="kpi-val num">33,466 <span style="font-size:13px;font-weight:500" class="text-muted">SS</span></div>
+            <div class="kpi-meta num">Base ROP: <strong>62,877</strong> • W4 Peak: <strong class="text-warning">79,657</strong></div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Intra-Month Payday Peak (W4)</div>
+            <div class="kpi-val num">40.0%</div>
+            <div class="kpi-meta num">Aug W4: <strong>164,310</strong> units (2.54× Aug W1)</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Chronological Weekly Demand &amp; August 2022 Forecast (32 Weeks)</h2>
+              <p class="card-sub">Train (Jan–Jun 2022) → Chronological Test (Jul 2022) → Refit Champion Forecast (Aug 2022 W1–W4)</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <label for="ov-cat-select" class="text-muted" style="font-size:12px;">Series:</label>
+              <select id="ov-cat-select"><option value="ALL">All Categories (Network Total)</option></select>
+            </div>
+          </div>
+          <div id="chart-main-ts" class="chart-box"></div>
+          <div class="legend">
+            <span class="legend-item"><span class="swatch" style="background:var(--chart-1);height:3px;"></span>Actual Shipped Qty (Jan–Jul)</span>
+            <span class="legend-item"><span class="swatch" style="border-top:2px dashed var(--chart-2);height:0;border-radius:0;"></span>Aug 2022 Forecast (Champion)</span>
+            <span class="legend-item"><span class="swatch" style="background:var(--warning);opacity:0.35;"></span>Jul Holdout Test (4 Wks)</span>
+            <span class="legend-item"><span class="swatch" style="background:var(--success);opacity:0.35;"></span>Aug 2022 Forecast Horizon</span>
+          </div>
+        </div>
+
+        <div class="grid grid-12">
+          <div class="card span-7">
+            <div class="card-header">
+              <div>
+                <h2>Monthly Volume Trajectory &amp; MoM Growth</h2>
+                <p class="card-sub">Q1 launch ramp → April Ramadan peak (446.5k) → May post-Lebaran dip (-20.8%) → steady organic recovery</p>
+              </div>
+            </div>
+            <div id="chart-monthly-bars" class="chart-box"></div>
+          </div>
+          <div class="card span-5">
+            <div class="card-header">
+              <h2>Executive Restock Playbook (Aug 2022)</h2>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px;font-size:12.5px;">
+              <div class="subpanel">
+                <div style="font-weight:600;margin-bottom:4px;">1. Sync Restock Waves to 15 / 20 / 25 / 40 Payday Surge</div>
+                <div class="text-muted">Demand jumps 2.67× from W1 to W4 across every category. Pre-stage ambient &amp; frozen stock by W3 Day 5; split W4 fresh produce into 2×/day deliveries.</div>
+              </div>
+              <div class="subpanel">
+                <div style="font-weight:600;margin-bottom:4px;">2. Perishability &amp; Growth-Tiered Reorder Rules</div>
+                <div class="text-muted">Ultra-perishables (<em>Sayur &amp; Buah</em>, <em>Paket Masak</em>, <em>Protein</em>) run Daily H-1 JIT (<span class="num">L=1d</span>, 95% SL). Rapidly growing frozen lines (<em>Makanan Beku</em> +13.7%, <em>Daging Beku</em> +3.0%) require standing PO increases.</div>
+              </div>
+              <div class="subpanel">
+                <div style="font-weight:600;margin-bottom:4px;">3. Hub-Specialized Cold Chain (0.00% Share Drift)</div>
+                <div class="text-muted">Hub shares within every category never shifted across Jan–Jul. Expand <strong>-18°C freezers</strong> at <strong>Hub A &amp; B</strong> (~60% frozen demand) and <strong>2–8°C chillers</strong> at <strong>Hub D &amp; E</strong> (~57% fresh produce).</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: CLEANING, EDA & ROOT CAUSE ==================== -->
+      <section id="tab-eda" class="section hidden">
+        <div class="card">
+          <div class="card-header"><h2>Data Preparation &amp; Cleaning Audit</h2></div>
+          <div class="grid grid-6">
+            <div class="subpanel"><div class="kpi-label">Raw XML Rows</div><div style="font-size:1.25rem;font-weight:700" class="num">2,120</div><div class="kpi-meta">Final Weekly View</div></div>
+            <div class="subpanel"><div class="kpi-label">Ghost Rows Dropped</div><div style="font-size:1.25rem;font-weight:700" class="num text-warning">720</div><div class="kpi-meta">Blank rows 1402–2121</div></div>
+            <div class="subpanel"><div class="kpi-label">Clean Balanced Panel</div><div style="font-size:1.25rem;font-weight:700" class="num text-success">1,400</div><div class="kpi-meta">7m × 4w × 10cat × 5hub</div></div>
+            <div class="subpanel"><div class="kpi-label">Nulls / Duplicates</div><div style="font-size:1.25rem;font-weight:700" class="num">0 / 0</div><div class="kpi-meta">100% key integrity</div></div>
+            <div class="subpanel"><div class="kpi-label">Zeros / Negatives</div><div style="font-size:1.25rem;font-weight:700" class="num">0 / 0</div><div class="kpi-meta">Range: 60–17,460 qty</div></div>
+            <div class="subpanel"><div class="kpi-label">Chronological Index</div><div style="font-size:1.25rem;font-weight:700" class="num">28 wks</div><div class="kpi-meta">Jan W1 – Jul W4</div></div>
+          </div>
+        </div>
+
+        <div class="grid grid-12">
+          <div class="card span-5">
+            <div class="card-header">
+              <div>
+                <h2>Intra-Month Weekly Seasonality (Payday Wave)</h2>
+                <p class="card-sub">Identical multiplicative structure across all 10 categories &amp; 5 hubs</p>
+              </div>
+            </div>
+            <div id="chart-weekly-wave" class="chart-box"></div>
+            <div class="subpanel" style="margin-top:10px;font-size:12px;">
+              <strong>Root Cause Insight:</strong> End-of-month payday shopping concentrates <strong>40.0%</strong> of monthly demand into W4 (2.67× W1). Flat weekly ordering causes early-month spoilage and late-month stockouts.
+            </div>
+          </div>
+          <div class="card span-7">
+            <div class="card-header">
+              <div>
+                <h2>Category Volume Concentration (ABC Pareto Analysis)</h2>
+                <p class="card-sub">Top 5 Class-A categories represent 76.8% of total shipped units (2.15M); Sayur &amp; Buah leads at 32.7%</p>
+              </div>
+            </div>
+            <div id="chart-pareto" class="chart-box"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Outlier Detection &amp; Root Cause Diagnosis (IQR &amp; Z-Score)</h2>
+              <p class="card-sub">14 Category-Week anomalies flagged (IQR Upper Fence or |Z| ≥ 2.0) — 100% occur in W4, led by Ramadan April 2022</p>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <span class="badge num">9 Ramadan Apr W4</span>
+              <span class="badge num">3 Organic Jun–Jul W4</span>
+              <span class="badge num">2 Pre-Ramadan Mar W4</span>
+            </div>
+          </div>
+          <div class="grid grid-3" style="margin-bottom:14px;font-size:12.5px;">
+            <div class="subpanel">
+              <strong>Phase 1: Jan–Mar Launch Ramp</strong>
+              <div class="text-muted" style="margin-top:4px;">Jan 2022 (57.9k) reflects early cold-start scaling (+248% MoM into Feb). Controlled via <code>is_jan</code> feature so trend slopes stay realistic.</div>
+            </div>
+            <div class="subpanel">
+              <strong>Phase 2: Apr 2022 Ramadan Peak</strong>
+              <div class="text-muted" style="margin-top:4px;">Ramadan (Apr 2–May 1) + THR payday pushed Apr W4 to 178.6k (+42% MoM), peaking in Snack (Z=2.76) &amp; Bahan Bumbu (Z=2.47), followed by -20.8% May dip.</div>
+            </div>
+            <div class="subpanel">
+              <strong>Phase 3: Jun–Jul Structural Winners</strong>
+              <div class="text-muted" style="margin-top:4px;"><strong>Makanan Beku</strong> &amp; <strong>Daging Beku</strong> hit all-time highs in Jul W4 (surpassing Ramadan), while <strong>Kebutuhan Pokok</strong> contracted -19% MoM in Jul.</div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Category</th><th>Period</th><th class="r">Shipped Qty</th><th class="r">IQR Upper Fence</th>
+                  <th class="r">Z-Score</th><th>Trigger</th><th>Root Cause Classification</th>
+                </tr>
+              </thead>
+              <tbody id="tbl-outliers"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: FEATURE ENGINEERING & 5 MODELS ==================== -->
+      <section id="tab-models" class="section hidden">
+        <div class="grid grid-12">
+          <div class="card span-5">
+            <div class="card-header"><h2>Chronological Split &amp; Feature Engineering</h2></div>
+            <div style="display:flex;flex-direction:column;gap:10px;font-size:12.5px;">
+              <div class="subpanel">
+                <strong>Leak-Free Chronological Train / Test Split</strong>
+                <div class="text-muted" style="margin-top:4px;">
+                  <strong>Train:</strong> Jan–Jun 2022 (24 weeks, 85.7%) • <strong>Test:</strong> Jul 2022 (4 weeks, 14.3% — exact 1-month W1–W4 horizon matching Aug 2022). Champions refit on all 28 weeks to produce Aug 2022 forecasts.
+                </div>
+              </div>
+              <div class="subpanel">
+                <strong>Engineered Features (Zero Target Leakage)</strong>
+                <ul class="text-muted" style="margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px;">
+                  <li><strong>Trend Curve:</strong> <code>Time_idx</code> &amp; <code>log_t = ln(1+t)</code> for diminishing ramp-up growth.</li>
+                  <li><strong>Seasonality:</strong> Week dummies <code>w1..w4</code>, multiplicative CMA-4 indices, Prophet 28-day Fourier terms, SARIMA <code>s=4</code>.</li>
+                  <li><strong>Event Flags:</strong> <code>is_apr</code> (Ramadan/Lebaran spike) &amp; <code>is_jan</code> (launch cold-start).</li>
+                  <li><strong>4-Step Safe Lags:</strong> <code>lag_4</code> (same week prior month) &amp; <code>prev_m_avg</code>.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="card span-7">
+            <div class="card-header">
+              <div>
+                <h2>5-Model Benchmark Leaderboard (Jul 2022 Holdout)</h2>
+                <p class="card-sub">Averaged across all 10 product categories (50 trained models)</p>
+              </div>
+              <span class="badge text-success num" style="font-weight:700;">Champion Ensemble: 6.03% Avg MAPE</span>
+            </div>
+            <div id="chart-model-bench" class="chart-box" style="margin-bottom:10px;"></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Model Family</th><th class="r">Avg MAPE</th><th class="r">Median MAPE</th>
+                    <th class="r">Avg MAE</th><th class="r">Avg RMSE</th><th class="r">Cat. Wins</th>
+                  </tr>
+                </thead>
+                <tbody id="tbl-model-bench"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Interactive Category Backtest &amp; Aug 2022 Multi-Model Explorer</h2>
+              <p class="card-sub">Inspect May–Jul actuals, July holdout test fit, and August W1–W4 predictions across all 5 models</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <label for="mod-cat-select" class="text-muted" style="font-size:12px;">Category:</label>
+              <select id="mod-cat-select"></select>
+            </div>
+          </div>
+          <div id="model-toggles" style="display:flex;flex-wrap:wrap;gap:14px;font-size:12px;margin-bottom:10px;"></div>
+          <div id="chart-cat-backtest" class="chart-box" style="margin-bottom:12px;"></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Model</th><th class="r">Test MAPE (%)</th><th class="r">Test MAE</th><th class="r">Test RMSE</th>
+                  <th class="r">Aug W1</th><th class="r">Aug W2</th><th class="r">Aug W3</th><th class="r">Aug W4</th><th class="r">Aug Total</th>
+                </tr>
+              </thead>
+              <tbody id="tbl-cat-models"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Complete 10 Categories × 5 Models Evaluation Matrix (Jul 2022 Test)</h2>
+              <p class="card-sub">Highlighted cells show lowest error per category (Champion selected by lowest MAPE)</p>
+            </div>
+            <div class="seg-group">
+              <button type="button" class="seg-btn mat-metric-btn active" data-metric="MAPE">MAPE (%)</button>
+              <button type="button" class="seg-btn mat-metric-btn" data-metric="MAE">MAE</button>
+              <button type="button" class="seg-btn mat-metric-btn" data-metric="RMSE">RMSE</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Product Category</th><th class="r">Linear Reg.</th><th class="r">Decomp. MA</th>
+                  <th class="r">Prophet</th><th class="r">XGBoost</th><th class="r">SARIMA</th><th>Selected Champion</th>
+                </tr>
+              </thead>
+              <tbody id="tbl-eval-matrix"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: AUG 2022 SS, ROP & RESTOCK PLAN ==================== -->
+      <section id="tab-inventory" class="section hidden">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>August 2022 Safety Stock &amp; Reorder Point What-If Simulator</h2>
+              <p class="card-sub"><code>SS = ⌈Z × σ_d × √L⌉</code> • <code>ROP_Base = ⌈d̄ × L + SS⌉</code> • <code>ROP_W4 = ⌈d̄_W4 × L + SS⌉</code></p>
+            </div>
+            <button id="btn-reset-sim" type="button" class="btn">Reset Defaults</button>
+          </div>
+          <div class="grid grid-3" style="margin-bottom:14px;">
+            <label class="subpanel" style="display:flex;flex-direction:column;gap:6px;font-size:12px;">
+              <div style="display:flex;justify-content:space-between;">
+                <span class="text-muted" style="font-weight:600;">Service Level Policy</span>
+                <strong id="sim-sl-val" class="num">Category Default</strong>
+              </div>
+              <select id="sim-sl">
+                <option value="default">Category Default (90%–95% by ABC)</option>
+                <option value="1.282">Uniform 90% (Z = 1.28)</option>
+                <option value="1.645">Uniform 95% (Z = 1.65)</option>
+                <option value="2.054">Uniform 98% (Z = 2.05)</option>
+                <option value="2.326">Uniform 99% (Z = 2.33)</option>
+              </select>
+            </label>
+            <label class="subpanel" style="display:flex;flex-direction:column;gap:6px;font-size:12px;">
+              <div style="display:flex;justify-content:space-between;">
+                <span class="text-muted" style="font-weight:600;">Supplier Lead Time Shock</span>
+                <strong id="sim-lt-val" class="num">+0 days</strong>
+              </div>
+              <input id="sim-lt" type="range" min="0" max="3" step="1" value="0" />
+              <div class="text-muted num" style="display:flex;justify-content:space-between;"><span>+0d</span><span>+1d</span><span>+2d</span><span>+3d</span></div>
+            </label>
+            <label class="subpanel" style="display:flex;flex-direction:column;gap:6px;font-size:12px;">
+              <div style="display:flex;justify-content:space-between;">
+                <span class="text-muted" style="font-weight:600;">Promo / Demand Uplift</span>
+                <strong id="sim-uplift-val" class="num">+0%</strong>
+              </div>
+              <input id="sim-uplift" type="range" min="-10" max="25" step="5" value="0" />
+              <div class="text-muted num" style="display:flex;justify-content:space-between;"><span>-10%</span><span>0%</span><span>+10%</span><span>+25%</span></div>
+            </label>
+          </div>
+          <div class="grid grid-4">
+            <div class="subpanel"><div class="kpi-label">Aug 2022 Target Qty</div><div id="sim-kpi-fcst" style="font-size:1.3rem;font-weight:700" class="num">416,706</div></div>
+            <div class="subpanel"><div class="kpi-label">Total Safety Stock (SS)</div><div id="sim-kpi-ss" style="font-size:1.3rem;font-weight:700" class="num text-chart-1">33,466</div></div>
+            <div class="subpanel"><div class="kpi-label">Network Base ROP</div><div id="sim-kpi-rop" style="font-size:1.3rem;font-weight:700" class="num text-chart-2">62,877</div></div>
+            <div class="subpanel"><div class="kpi-label">W4 Payday Peak ROP</div><div id="sim-kpi-rop4" style="font-size:1.3rem;font-weight:700" class="num text-warning">79,657</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Safety Stock + Base Lead-Time Demand (= Base ROP) vs W4 Peak ROP</h2>
+              <p class="card-sub">Orange markers indicate the elevated Reorder Point required entering W4 Payday Week</p>
+            </div>
+          </div>
+          <div id="chart-ss-rop" class="chart-box"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Product Category Restock Plan &amp; Replenishment Playbook</h2>
+              <p class="card-sub">August 2022 W1–W4 order plan, Safety Stock, ROP triggers, and category-specific operational rules</p>
+            </div>
+            <select id="inv-filter-tier">
+              <option value="ALL">All Perishability Tiers</option>
+              <option value="Ultra-Perishable">Ultra-Perishable (Fresh)</option>
+              <option value="Perishable">Perishable (Chilled)</option>
+              <option value="Frozen">Frozen (-18°C)</option>
+              <option value="Semi-Perishable">Semi-Perishable</option>
+              <option value="Non-Perishable">Non-Perishable (Dry)</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Category (ABC)</th><th>Storage / Shelf</th><th class="r">Aug Fcst</th>
+                  <th class="r">W1 / W2 / W3 / W4</th><th class="r">L / SL</th>
+                  <th class="r">Safety Stock</th><th class="r">Base ROP</th><th class="r">W4 Peak ROP</th>
+                  <th>Restock Cadence &amp; Action</th>
+                </tr>
+              </thead>
+              <tbody id="tbl-inv-master"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 5: HUB A-E ALLOCATION & RECOMMENDATIONS ==================== -->
+      <section id="tab-hubs" class="section hidden">
+        <div class="grid grid-12">
+          <div class="card span-7">
+            <div class="card-header">
+              <div>
+                <h2>Hub × Category Demand Share Matrix (0.00% Drift Across 7 Months)</h2>
+                <p class="card-sub">Lossless top-down disaggregation: Hub shares per category stayed invariant Jan–Jul 2022</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Category</th><th class="r">Hub A</th><th class="r">Hub B</th><th class="r">Hub C</th><th class="r">Hub D</th><th class="r">Hub E</th></tr>
+                </thead>
+                <tbody id="tbl-hub-heatmap"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card span-5">
+            <div class="card-header">
+              <div>
+                <h2>Aug 2022 Storage Capacity Mix per Hub</h2>
+                <p class="card-sub">Hub A &amp; B are Frozen-heavy (~27%); Hub D &amp; E are Fresh/Chilled-heavy (~69%)</p>
+              </div>
+            </div>
+            <div id="chart-hub-storage" class="chart-box"></div>
+            <div class="legend">
+              <span class="legend-item"><span class="swatch" style="background:var(--chart-2);"></span>Fresh / Chilled (2–8°C)</span>
+              <span class="legend-item"><span class="swatch" style="background:var(--chart-1);"></span>Frozen (-18°C)</span>
+              <span class="legend-item"><span class="swatch" style="background:var(--chart-4);"></span>Ambient / Dry</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header" style="padding-bottom:12px;border-bottom:1px solid var(--border);">
+            <div>
+              <h2>Hub-Specific Restock Plan &amp; Capacity Recommendations (Aug 2022)</h2>
+              <p class="card-sub">Select any Hub to view its weekly order schedule, Safety Stock, ROP, and cold-chain playbook</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div id="hub-selector-pills" class="seg-group"></div>
+              <button id="btn-export-hub" type="button" class="btn">Export Hub CSV</button>
+            </div>
+          </div>
+          <div id="hub-detail-panel" style="display:flex;flex-direction:column;gap:14px;"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>Source: Demand_Planning_Analysis_(Data).xlsx • Pipeline: Python (scikit-learn, statsmodels, XGBoost, Prophet)</span>
+      <span>Chronological Split: Jan–Jun 2022 Train (24w) / Jul 2022 Test (4w) → Aug 2022 Forecast</span>
+    </footer>
+  </div>
+
+<script>
+const DATA = {"meta":{"dataset_name":"Demand_Planning_Analysis_(Data).xlsx","raw_xml_rows":2120,"empty_ghost_rows_removed":720,"clean_rows":1400,"missing_values":0,"duplicates":0,"date_range":"Jan 2022 \u2013 Jul 2022 (28 Weekly Periods)","train_split":"Jan \u2013 Jun 2022 (24 Weeks | 85.7%)","test_split":"Jul 2022 (4 Weeks | 14.3%)","forecast_horizon":"Aug 2022 (W1 \u2013 W4 | 4 Weeks)","total_hist_qty":2152036,"jul_total_qty":394242,"aug_forecast_qty":416706,"aug_vs_jul_pct":5.7,"champion_avg_mape":6.03,"total_safety_stock":33466,"total_rop_base":62877,"total_rop_w4_peak":79657},"eda":{"monthly_labels":["Jan 22","Feb 22","Mar 22","Apr 22","May 22","Jun 22","Jul 22","Aug 22 (Fcst)"],"monthly_actuals":[57912,201668,314500,446512,353702,383500,394242],"weekly_labels":["Jan 22 W1","Jan 22 W2","Jan 22 W3","Jan 22 W4","Feb 22 W1","Feb 22 W2","Feb 22 W3","Feb 22 W4","Mar 22 W1","Mar 22 W2","Mar 22 W3","Mar 22 W4","Apr 22 W1","Apr 22 W2","Apr 22 W3","Apr 22 W4","May 22 W1","May 22 W2","May 22 W3","May 22 W4","Jun 22 W1","Jun 22 W2","Jun 22 W3","Jun 22 W4","Jul 22 W1","Jul 22 W2","Jul 22 W3","Jul 22 W4","Aug 22 W1","Aug 22 W2","Aug 22 W3","Aug 22 W4"],"agg_weekly_hist":[8691,11580,14481,23160,30254,40330,50423,80661,47177,62896,78629,125798,66976,89305,111625,178606,53057,70742,88423,141480,57526,76699,95876,153399,59135,78850,98561,157696],"agg_aug_weekly":[64737,83763,103896,164310],"week_seasonality_pct":{"W1":15.0,"W2":20.0,"W3":25.0,"W4":40.0},"outliers":[{"category":"A. Bahan & Bumbu Masak","short":"Bahan & Bumbu","period":"Apr 22 W4","qty":22723,"iqr_upper":21592,"z_score":2.47,"iqr_flag":true,"root_cause":"Ramadan / Pre-Lebaran Peak + W4 Payday"},{"category":"B. Daging Beku","short":"Daging Beku","period":"Jul 22 W4","qty":12684,"iqr_upper":11898,"z_score":2.35,"iqr_flag":true,"root_cause":"Organic Structural Growth + W4 Payday"},{"category":"C. Kebutuhan Pokok","short":"Kebutuhan Pokok","period":"Mar 22 W4","qty":2597,"iqr_upper":2588,"z_score":2.21,"iqr_flag":true,"root_cause":"Pre-Ramadan Stock-Up + W4 Payday"},{"category":"C. Kebutuhan Pokok","short":"Kebutuhan Pokok","period":"Apr 22 W4","qty":2622,"iqr_upper":2588,"z_score":2.26,"iqr_flag":true,"root_cause":"Ramadan / Pre-Lebaran Peak + W4 Payday"},{"category":"D. Makanan Beku","short":"Makanan Beku","period":"Jun 22 W4","qty":10421,"iqr_upper":10726,"z_score":2.19,"iqr_flag":false,"root_cause":"Organic Structural Growth + W4 Payday"},{"category":"D. Makanan Beku","short":"Makanan Beku","period":"Jul 22 W4","qty":11150,"iqr_upper":10726,"z_score":2.44,"iqr_flag":true,"root_cause":"Organic Structural Growth + W4 Payday"},{"category":"E. Minuman","short":"Minuman","period":"Apr 22 W4","qty":9925,"iqr_upper":8850,"z_score":2.53,"iqr_flag":true,"root_cause":"Ramadan / Pre-Lebaran Peak + W4 Payday"},{"category":"F. Paket Masak","short":"Paket Masak","period":"Mar 22 W4","qty":17871,"iqr_upper":19676,"z_score":2.12,"iqr_flag":false,"root_cause":"Pre-Ramadan Stock-Up + W4 Payday"},{"category":"F. Paket Masak","short":"Paket Masak","period":"Apr 22 W4","qty":17871,"iqr_upper":19676,"z_score":2.12,"iqr_flag":false,"root_cause":"Ramadan / Pre-Lebaran Peak + W4 Payday"},{"category":"G. Protein (Ayam & Telur)","short":"Protein (Ayam & Telur)","period":"Apr 22 W4","qty":6204,"iqr_upper":6098,"z_score":1.99,"iqr_flag":true,"root_cause":"Ramadan / Pre-Lebaran Peak + W4 Payday"},{"category":"H. Sayur & Buah","short":"Sayur & Buah","period":"Apr 22 W4","qty":59613,"iqr_upper":58726,"z_score":2.19,"iqr_flag":true,"root_cause":"Ramadan / Pre-Lebaran Peak + W4 Payday"},{"category":"I. Snack","short":"Snack","period":"Apr 22 W4","qty":14871,"iqr_upper":13036,"z_score":2.76,"iqr_flag":true,"root_cause":"Ramadan / Pre-Lebaran Peak + W4 Payday"},{"category":"J. Susu & Olahan Susu","short":"Susu & Olahan","period":"Apr 22 W4","qty":25489,"iqr_upper":24830,"z_score":2.28,"iqr_flag":true,"root_cause":"Ramadan / Pre-Lebaran Peak + W4 Payday"},{"category":"J. Susu & Olahan Susu","short":"Susu & Olahan","period":"Jul 22 W4","qty":23856,"iqr_upper":24830,"z_score":2.02,"iqr_flag":false,"root_cause":"Organic Structural Growth + W4 Payday"}]},"model_benchmark":[{"model":"Linear Regression","avg_mape":10.0,"median_mape":5.51,"avg_mae":1070.2,"avg_rmse":1131.8,"category_wins":5},{"model":"Decomposition MA","avg_mape":12.64,"median_mape":12.1,"avg_mae":1313.5,"avg_rmse":1659.1,"category_wins":1},{"model":"Prophet","avg_mape":10.83,"median_mape":9.07,"avg_mae":906.5,"avg_rmse":967.4,"category_wins":0},{"model":"XGBoost","avg_mape":10.45,"median_mape":8.42,"avg_mae":815.1,"avg_rmse":926.8,"category_wins":2},{"model":"SARIMA","avg_mape":13.54,"median_mape":10.47,"avg_mae":991.2,"avg_rmse":1053.6,"category_wins":2}],"hubs":{"A":{"hub":"Hub A","code":"A","hist_total":354100,"hist_share_pct":16.45,"jul_actual":66211,"aug_forecast":70077,"aug_share_pct":16.82,"mom_pct":5.84,"aug_weekly":[10993,14161,17447,27477],"total_safety_stock":5810,"total_rop_base":11236,"total_rop_w4":14272,"storage_mix":{"Fresh/Chilled":34459,"Frozen":18524,"Ambient":17094},"tier":"Tier 2 \u2014 Frozen & Staple Specialist","focus":"Daging Beku (29.4%), Kebutuhan Pokok (28.6%), Makanan Beku (28.1%)","capacity_action":"Prioritize -18\u00b0C freezer expansion (+20% buffer) & palletized dry storage; keep fresh chiller lean."},"B":{"hub":"Hub B","code":"B","hist_total":363896,"hist_share_pct":16.91,"jul_actual":68077,"aug_forecast":71977,"aug_share_pct":17.27,"mom_pct":5.73,"aug_weekly":[11283,14554,17914,28226],"total_safety_stock":6071,"total_rop_base":11817,"total_rop_w4":15037,"storage_mix":{"Fresh/Chilled":32081,"Frozen":19500,"Ambient":20396},"tier":"Tier 2 \u2014 Frozen & Meal-Kit Hub","focus":"Daging Beku (30.9%), Makanan Beku (29.7%), Kebutuhan Pokok (28.6%)","capacity_action":"Highest frozen meat share across network; maintain dedicated freezer staging for W4 surge & Paket Masak assembly."},"C":{"hub":"Hub C","code":"C","hist_total":473641,"hist_share_pct":22.01,"jul_actual":85879,"aug_forecast":90666,"aug_share_pct":21.76,"mom_pct":5.57,"aug_weekly":[13998,18178,22616,35875],"total_safety_stock":7310,"total_rop_base":13663,"total_rop_w4":17336,"storage_mix":{"Fresh/Chilled":55030,"Frozen":8766,"Ambient":26870},"tier":"Tier 1 \u2014 Culinary & Snack Hub","focus":"Bahan & Bumbu Masak (28.7%), Snack (26.5%), Paket Masak (26.0%)","capacity_action":"Balanced Tier-1 hub; pre-stage dry cooking staples & snacks by W3 Day 5 to absorb 2.67x W4 Payday spike."},"D":{"hub":"Hub D","code":"D","hist_total":471207,"hist_share_pct":21.9,"jul_actual":85378,"aug_forecast":90245,"aug_share_pct":21.66,"mom_pct":5.7,"aug_weekly":[13973,18088,22518,35665],"total_safety_stock":7041,"total_rop_base":12938,"total_rop_w4":16328,"storage_mix":{"Fresh/Chilled":61499,"Frozen":8796,"Ambient":19950},"tier":"Tier 1 \u2014 High-Velocity Fresh & Protein Hub","focus":"Sayur & Buah (27.2%), Snack (26.5%), Susu (25.2%), Protein (23.3%)","capacity_action":"Enforce daily H-1 fresh supplier SLA & 2\u20138\u00b0C chiller monitoring; implement dynamic W4 split-shift picking."},"E":{"hub":"Hub E","code":"E","hist_total":489192,"hist_share_pct":22.73,"jul_actual":88697,"aug_forecast":93741,"aug_share_pct":22.5,"mom_pct":5.69,"aug_weekly":[14488,18779,23404,37071],"total_safety_stock":7261,"total_rop_base":13269,"total_rop_w4":16731,"storage_mix":{"Fresh/Chilled":65637,"Frozen":8783,"Ambient":19321},"tier":"Tier 1 \u2014 Flagship Fresh & Chilled Hub (#1 Volume)","focus":"Sayur & Buah (29.3%), Susu & Olahan (26.7%), Snack (23.5%)","capacity_action":"Largest network hub (22.7% volume); deploy 2x daily produce replenishment during W4 & FEFO cold-chain audits."}},"categories":{"A. Bahan & Bumbu Masak":{"category":"A. Bahan & Bumbu Masak","short":"Bahan & Bumbu","abc":"A","hist_total":249131,"hist_share_pct":11.58,"monthly_hist":[6102,19951,31915,56810,40334,44773,49246],"weekly_hist":[916,1220,1526,2440,2993,3990,4989,7979,4788,6382,7979,12766,8522,11363,14202,22723,6051,8065,10083,16135,6716,8955,11193,17909,7386,9851,12311,19698],"jul_actual_weekly":[7386,9851,12311,19698],"jul_total":49246,"champion_model":"SARIMA","champion_mape":0.91,"champion_mae":111.3,"champion_rmse":118.8,"sarima_spec":"SARIMAX(0, 1, 0)x(1, 1, 0, 4)","models":{"Linear Regression":{"MAPE":4.89,"MAE":569.0,"RMSE":665.3,"test_preds":[8085,10129,12087,18624],"aug_preds":[8666,10929,13097,20243],"aug_total":52934},"Decomposition MA":{"MAPE":13.17,"MAE":1948.0,"RMSE":2559.8,"test_preds":[7721,9070,10239,15094],"aug_preds":[8332,9935,11358,16937],"aug_total":46562},"Prophet":{"MAPE":6.39,"MAE":784.6,"RMSE":836.0,"test_preds":[6901,9263,11479,18464],"aug_preds":[7695,10325,12846,20678],"aug_total":51543},"XGBoost":{"MAPE":10.39,"MAE":1216.1,"RMSE":1288.0,"test_preds":[8559,9175,11161,17833],"aug_preds":[8539,10194,12413,19559],"aug_total":50705},"SARIMA":{"MAPE":0.91,"MAE":111.3,"RMSE":118.8,"test_preds":[7454,9939,12423,19876],"aug_preds":[8119,10829,13533,21653],"aug_total":54134}},"aug_forecast_weekly":[8119,10829,13533,21653],"aug_forecast_total":54134,"mom_aug_vs_jul_pct":9.93,"inventory":{"storage":"Ambient / Dry","perishability":"Semi-Perishable","shelf_life_days":60,"lead_time_days":3,"service_level_pct":95,"z_score":1.645,"avg_daily_demand":1933.4,"w4_daily_demand":3093.3,"weekly_std":5059.1,"daily_std":1912.2,"forecast_rmse_daily":44.9,"safety_stock":5449,"rop_base":11250,"rop_w4_peak":14729,"restock_freq":"2x / Week","restock_strategy":"Build buffer by W3 end for W4 Payday surge; Hub C holds largest allocation (28.7%)."},"hub_shares":{"A":16.39,"B":22.95,"C":28.69,"D":15.57,"E":16.39}},"B. Daging Beku":{"category":"B. Daging Beku","short":"Daging Beku","abc":"B","hist_total":145590,"hist_share_pct":6.77,"monthly_hist":[3402,12922,18089,27312,25948,26206,31711],"weekly_hist":[511,680,851,1360,1939,2584,3231,5168,2713,3618,4523,7235,4096,5463,6828,10925,3892,5190,6487,10379,3930,5243,6551,10482,4757,6342,7928,12684],"jul_actual_weekly":[4757,6342,7928,12684],"jul_total":31711,"champion_model":"Linear Regression","champion_mape":6.66,"champion_mae":643.6,"champion_rmse":852.4,"sarima_spec":"SARIMAX(1, 0, 0)x(0, 1, 0, 4)","models":{"Linear Regression":{"MAPE":6.66,"MAE":643.6,"RMSE":852.4,"test_preds":[4810,6045,7230,11158],"aug_preds":[5350,6745,8082,12489],"aug_total":32666},"Decomposition MA":{"MAPE":16.5,"MAE":1574.5,"RMSE":2042.6,"test_preds":[4660,5486,6167,9100],"aug_preds":[5249,6242,7082,10534],"aug_total":29108},"Prophet":{"MAPE":12.16,"MAE":1010.5,"RMSE":1131.6,"test_preds":[4276,5633,6904,10857],"aug_preds":[5271,7024,8698,13814],"aug_total":34807},"XGBoost":{"MAPE":16.99,"MAE":1357.6,"RMSE":1459.0,"test_preds":[3968,5312,6515,10485],"aug_preds":[6962,7207,10633,11951],"aug_total":36753},"SARIMA":{"MAPE":26.27,"MAE":2082.8,"RMSE":2223.8,"test_preds":[3505,4679,5844,9351],"aug_preds":[5693,7512,9299,14741],"aug_total":37245}},"aug_forecast_weekly":[5350,6745,8082,12489],"aug_forecast_total":32666,"mom_aug_vs_jul_pct":3.01,"inventory":{"storage":"Frozen (-18\u00b0C)","perishability":"Frozen","shelf_life_days":180,"lead_time_days":3,"service_level_pct":95,"z_score":1.645,"avg_daily_demand":1166.6,"w4_daily_demand":1784.1,"weekly_std":2837.9,"daily_std":1072.6,"forecast_rmse_daily":322.2,"safety_stock":3057,"rop_base":6557,"rop_w4_peak":8410,"restock_freq":"Weekly","restock_strategy":"Fast-growing frozen category (+21% Jul MoM); expand freezer bay allocation at Hub B (30.9%) & Hub A (29.4%)."},"hub_shares":{"A":29.41,"B":30.88,"C":14.7,"D":11.76,"E":13.24}},"C. Kebutuhan Pokok":{"category":"C. Kebutuhan Pokok","short":"Kebutuhan Pokok","abc":"C","hist_total":36279,"hist_share_pct":1.69,"monthly_hist":[3851,3311,6492,6554,5309,5948,4814],"weekly_hist":[578,770,963,1540,497,662,829,1323,973,1298,1624,2597,983,1311,1638,2622,797,1061,1327,2124,892,1189,1487,2380,722,963,1204,1925],"jul_actual_weekly":[722,963,1204,1925],"jul_total":4814,"champion_model":"Decomposition MA","champion_mape":19.2,"champion_mae":218.1,"champion_rmse":223.1,"sarima_spec":"SARIMAX(0, 1, 0)x(1, 1, 0, 4)","models":{"Linear Regression":{"MAPE":35.17,"MAE":405.6,"RMSE":418.9,"test_preds":[1022,1313,1599,2502],"aug_preds":[907,1184,1458,2302],"aug_total":5851},"Decomposition MA":{"MAPE":19.2,"MAE":218.1,"RMSE":223.1,"test_preds":[895,1155,1414,2222],"aug_preds":[794,1040,1291,2046],"aug_total":5171},"Prophet":{"MAPE":25.02,"MAE":296.4,"RMSE":312.7,"test_preds":[915,1212,1488,2385],"aug_preds":[779,1028,1259,1981],"aug_total":5046},"XGBoost":{"MAPE":25.55,"MAE":297.8,"RMSE":311.2,"test_preds":[942,1208,1481,2375],"aug_preds":[842,934,1287,1986],"aug_total":5049},"SARIMA":{"MAPE":32.55,"MAE":386.6,"RMSE":408.0,"test_preds":[970,1280,1588,2522],"aug_preds":[632,843,1054,1686],"aug_total":4216}},"aug_forecast_weekly":[794,1040,1291,2046],"aug_forecast_total":5171,"mom_aug_vs_jul_pct":7.42,"inventory":{"storage":"Ambient / Heavy Bulk","perishability":"Non-Perishable","shelf_life_days":365,"lead_time_days":4,"service_level_pct":90,"z_score":1.282,"avg_daily_demand":184.7,"w4_daily_demand":292.3,"weekly_std":600.2,"daily_std":226.9,"forecast_rmse_daily":84.3,"safety_stock":582,"rop_base":1321,"rop_w4_peak":1752,"restock_freq":"Bi-Weekly","restock_strategy":"Smallest & declining category (-19% Jul MoM); prevent overstocking, hold lean buffer concentrated at Hub A & B (57.1%)."},"hub_shares":{"A":28.57,"B":28.57,"C":15.58,"D":14.29,"E":12.99}},"D. Makanan Beku":{"category":"D. Makanan Beku","short":"Makanan Beku","abc":"C","hist_total":115628,"hist_share_pct":5.37,"monthly_hist":[3202,6722,11425,20907,19444,26053,27875],"weekly_hist":[481,640,801,1280,1009,1344,1681,2688,1714,2285,2856,4570,3136,4181,5227,8363,2917,3889,4861,7777,3908,5210,6514,10421,4181,5575,6969,11150],"jul_actual_weekly":[4181,5575,6969,11150],"jul_total":27875,"champion_model":"Linear Regression","champion_mape":8.5,"champion_mae":536.2,"champion_rmse":619.2,"sarima_spec":"SARIMAX(1, 0, 0)x(0, 1, 0, 4)","models":{"Linear Regression":{"MAPE":8.5,"MAE":536.2,"RMSE":619.2,"test_preds":[4918,5898,6812,10222],"aug_preds":[5509,6682,7777,11734],"aug_total":31701},"Decomposition MA":{"MAPE":14.4,"MAE":1221.9,"RMSE":1616.2,"test_preds":[4283,5016,5628,8264],"aug_preds":[4777,5687,6476,9634],"aug_total":26574},"Prophet":{"MAPE":13.81,"MAE":941.1,"RMSE":986.3,"test_preds":[4807,6375,7887,12570],"aug_preds":[4963,6526,8038,12759],"aug_total":32286},"XGBoost":{"MAPE":17.95,"MAE":1158.6,"RMSE":1365.4,"test_preds":[5074,7401,7063,9329],"aug_preds":[5088,6701,7673,11021],"aug_total":30484},"SARIMA":{"MAPE":25.26,"MAE":1760.0,"RMSE":1879.1,"test_preds":[5237,6982,8730,13966],"aug_preds":[4454,5916,7367,11746],"aug_total":29483}},"aug_forecast_weekly":[5509,6682,7777,11734],"aug_forecast_total":31702,"mom_aug_vs_jul_pct":13.73,"inventory":{"storage":"Frozen (-18\u00b0C)","perishability":"Frozen","shelf_life_days":180,"lead_time_days":3,"service_level_pct":95,"z_score":1.645,"avg_daily_demand":1132.2,"w4_daily_demand":1676.3,"weekly_std":2723.8,"daily_std":1029.5,"forecast_rmse_daily":234.0,"safety_stock":2934,"rop_base":6331,"rop_w4_peak":7963,"restock_freq":"Weekly","restock_strategy":"Strongest post-Ramadan structural uptrend; increase standing PO volume at Hub B (29.7%) & Hub A (28.1%)."},"hub_shares":{"A":28.12,"B":29.69,"C":12.5,"D":15.63,"E":14.06}},"E. Minuman":{"category":"E. Minuman","short":"Minuman","abc":"B","hist_total":116601,"hist_share_pct":5.42,"monthly_hist":[3753,14926,19853,24814,17369,16847,19039],"weekly_hist":[564,750,939,1500,2240,2985,3731,5970,2979,3970,4964,7940,3721,4964,6204,9925,2605,3474,4341,6949,2526,3370,4211,6740,2855,3809,4759,7616],"jul_actual_weekly":[2855,3809,4759,7616],"jul_total":19039,"champion_model":"Linear Regression","champion_mape":6.13,"champion_mae":300.1,"champion_rmse":329.1,"sarima_spec":"SARIMAX(1, 0, 0)x(1, 1, 0, 4)","models":{"Linear Regression":{"MAPE":6.13,"MAE":300.1,"RMSE":329.1,"test_preds":[2702,3580,4455,7101],"aug_preds":[2816,3725,4628,7368],"aug_total":18537},"Decomposition MA":{"MAPE":10.84,"MAE":627.1,"RMSE":827.5,"test_preds":[2908,3517,4070,6141],"aug_preds":[3087,3770,4395,6672],"aug_total":17923},"Prophet":{"MAPE":17.57,"MAE":874.1,"RMSE":975.7,"test_preds":[2430,3194,3872,6047],"aug_preds":[2728,3639,4509,7126],"aug_total":18002},"XGBoost":{"MAPE":10.57,"MAE":528.0,"RMSE":592.6,"test_preds":[2610,3409,4259,6649],"aug_preds":[3121,4157,4511,7106],"aug_total":18895},"SARIMA":{"MAPE":13.56,"MAE":643.8,"RMSE":685.9,"test_preds":[2465,3291,4116,6593],"aug_preds":[2937,3907,4867,7768],"aug_total":19479}},"aug_forecast_weekly":[2816,3725,4628,7368],"aug_forecast_total":18537,"mom_aug_vs_jul_pct":-2.64,"inventory":{"storage":"Ambient / Bulky","perishability":"Non-Perishable","shelf_life_days":270,"lead_time_days":3,"service_level_pct":92,"z_score":1.405,"avg_daily_demand":662.0,"w4_daily_demand":1052.6,"weekly_std":1987.8,"daily_std":751.3,"forecast_rmse_daily":124.4,"safety_stock":1829,"rop_base":3816,"rop_w4_peak":4987,"restock_freq":"Weekly","restock_strategy":"Uniform demand (~20% across all 5 hubs); use consolidated pallet deliveries to optimize freight cost."},"hub_shares":{"A":20.0,"B":18.67,"C":20.0,"D":21.33,"E":20.0}},"F. Paket Masak":{"category":"F. Paket Masak","short":"Paket Masak","abc":"A","hist_total":230262,"hist_share_pct":10.7,"monthly_hist":[6151,30812,44677,44677,30828,36377,36740],"weekly_hist":[923,1230,1538,2460,4622,6162,7704,12324,6702,8935,11169,17871,6702,8935,11169,17871,4624,6166,7706,12332,5457,7275,9095,14550,5511,7348,9185,14696],"jul_actual_weekly":[5511,7348,9185,14696],"jul_total":36740,"champion_model":"Linear Regression","champion_mape":3.34,"champion_mae":310.2,"champion_rmse":334.3,"sarima_spec":"SARIMAX(0, 1, 0)x(1, 1, 0, 4)","models":{"Linear Regression":{"MAPE":3.34,"MAE":310.2,"RMSE":334.3,"test_preds":[5335,7104,8873,14187],"aug_preds":[5441,7237,9030,14427],"aug_total":36134},"Decomposition MA":{"MAPE":9.7,"MAE":1024.2,"RMSE":1341.2,"test_preds":[6024,7189,8194,12262],"aug_preds":[6235,7566,8754,13252],"aug_total":35808},"Prophet":{"MAPE":4.09,"MAE":277.6,"RMSE":323.5,"test_preds":[5969,7714,9458,14683],"aug_preds":[5488,7185,8817,13728],"aug_total":35218},"XGBoost":{"MAPE":5.65,"MAE":374.1,"RMSE":476.4,"test_preds":[6358,7725,9122,14487],"aug_preds":[5688,7433,9134,14661],"aug_total":36916},"SARIMA":{"MAPE":7.59,"MAE":645.7,"RMSE":654.0,"test_preds":[6051,7950,9810,15513],"aug_preds":[5787,7716,9645,15432],"aug_total":38580}},"aug_forecast_weekly":[5441,7237,9030,14427],"aug_forecast_total":36135,"mom_aug_vs_jul_pct":-1.65,"inventory":{"storage":"Chilled / Fresh (2\u20136\u00b0C)","perishability":"Ultra-Perishable","shelf_life_days":2,"lead_time_days":1,"service_level_pct":95,"z_score":1.645,"avg_daily_demand":1290.5,"w4_daily_demand":2061.0,"weekly_std":3891.2,"daily_std":1470.7,"forecast_rmse_daily":126.4,"safety_stock":2420,"rop_base":3711,"rop_w4_peak":4481,"restock_freq":"Daily (Make-to-Plan)","restock_strategy":"Assemble-to-forecast daily based on W1\u2013W4 curve; prioritize Hub C (26.0%) & Hub B (24.4%)."},"hub_shares":{"A":16.26,"B":24.39,"C":26.02,"D":15.45,"E":17.89}},"G. Protein (Ayam & Telur)":{"category":"G. Protein (Ayam & Telur)","short":"Protein (Ayam & Telur)","abc":"C","hist_total":85245,"hist_share_pct":3.96,"monthly_hist":[3000,10953,13030,15507,13493,14702,14560],"weekly_hist":[450,600,750,1200,1644,2190,2739,4380,1955,2605,3259,5211,2326,3101,3876,6204,2024,2700,3374,5395,2206,2940,3676,5880,2185,2910,3640,5825],"jul_actual_weekly":[2185,2910,3640,5825],"jul_total":14560,"champion_model":"Linear Regression","champion_mape":2.53,"champion_mae":68.3,"champion_rmse":78.7,"sarima_spec":"SARIMAX(0, 1, 0)x(1, 1, 0, 4)","models":{"Linear Regression":{"MAPE":2.53,"MAE":68.3,"RMSE":78.7,"test_preds":[2300,3002,3695,5836],"aug_preds":[2327,3047,3758,5945],"aug_total":15077},"Decomposition MA":{"MAPE":8.12,"MAE":311.7,"RMSE":390.1,"test_preds":[2457,2964,3412,5132],"aug_preds":[2453,3006,3510,5339],"aug_total":14308},"Prophet":{"MAPE":6.27,"MAE":204.4,"RMSE":204.8,"test_preds":[2373,3120,3839,6045],"aug_preds":[2349,3090,3825,6028],"aug_total":15291},"XGBoost":{"MAPE":2.62,"MAE":71.5,"RMSE":83.4,"test_preds":[2321,2994,3664,5867],"aug_preds":[2204,2945,3668,5874],"aug_total":14691},"SARIMA":{"MAPE":11.08,"MAE":415.7,"RMSE":456.9,"test_preds":[2399,3221,4058,6544],"aug_preds":[2229,2969,3713,5941],"aug_total":14851}},"aug_forecast_weekly":[2327,3047,3758,5945],"aug_forecast_total":15077,"mom_aug_vs_jul_pct":3.55,"inventory":{"storage":"Chilled (0\u20134\u00b0C)","perishability":"Ultra-Perishable","shelf_life_days":4,"lead_time_days":1,"service_level_pct":95,"z_score":1.645,"avg_daily_demand":538.5,"w4_daily_demand":849.3,"weekly_std":1369.9,"daily_std":517.8,"forecast_rmse_daily":29.7,"safety_stock":852,"rop_base":1391,"rop_w4_peak":1702,"restock_freq":"Daily (H-1)","restock_strategy":"Stable baseline demand (~14.5k/mo); strict cold-chain SLA with daily top-up across all hubs (lead: Hub D 23.3%)."},"hub_shares":{"A":20.0,"B":16.67,"C":20.0,"D":23.33,"E":20.0}},"H. Sayur & Buah":{"category":"H. Sayur & Buah","short":"Sayur & Buah","abc":"A","hist_total":703770,"hist_share_pct":32.7,"monthly_hist":[11951,55328,100699,149032,128169,133294,125297],"weekly_hist":[1793,2390,2988,4780,8299,11066,13832,22131,15105,20139,25175,40280,22355,29806,37258,59613,19226,25634,32042,51267,19995,26658,33323,53318,18794,25060,31324,50119],"jul_actual_weekly":[18794,25060,31324,50119],"jul_total":125297,"champion_model":"XGBoost","champion_mape":6.45,"champion_mae":1990.4,"champion_rmse":2097.9,"sarima_spec":"SARIMAX(0, 1, 0)x(1, 1, 0, 4)","models":{"Linear Regression":{"MAPE":25.2,"MAE":7082.7,"RMSE":7106.4,"test_preds":[25625,31914,37900,58189],"aug_preds":[24685,31217,37482,58037],"aug_total":151420},"Decomposition MA":{"MAPE":13.14,"MAE":3532.6,"RMSE":4065.9,"test_preds":[24205,27943,30804,44802],"aug_preds":[22665,26801,30254,44868],"aug_total":124587},"Prophet":{"MAPE":11.75,"MAE":3493.3,"RMSE":3582.7,"test_preds":[21382,28299,34699,54890],"aug_preds":[19905,26269,32188,50669],"aug_total":129031},"XGBoost":{"MAPE":6.45,"MAE":1990.4,"RMSE":2097.9,"test_preds":[20063,26723,33300,53173],"aug_preds":[20272,26219,33144,52363],"aug_total":131998},"SARIMA":{"MAPE":9.87,"MAE":3091.6,"RMSE":3300.9,"test_preds":[20650,27532,34415,55066],"aug_preds":[17214,22954,28692,45907],"aug_total":114767}},"aug_forecast_weekly":[20272,26219,33144,52363],"aug_forecast_total":131998,"mom_aug_vs_jul_pct":5.35,"inventory":{"storage":"Chilled / Fresh (2\u20138\u00b0C)","perishability":"Ultra-Perishable","shelf_life_days":3,"lead_time_days":1,"service_level_pct":95,"z_score":1.645,"avg_daily_demand":4714.2,"w4_daily_demand":7480.4,"weekly_std":13784.0,"daily_std":5209.9,"forecast_rmse_daily":792.9,"safety_stock":8571,"rop_base":13286,"rop_w4_peak":16052,"restock_freq":"Daily (H-1)","restock_strategy":"Daily JIT replenishment; split W4 orders into 2x/day drops at Hub D & E to prevent spoilage."},"hub_shares":{"A":12.55,"B":10.04,"C":20.92,"D":27.2,"E":29.29}},"I. Snack":{"category":"I. Snack","short":"Snack","abc":"A","hist_total":157581,"hist_share_pct":7.32,"monthly_hist":[3400,18973,26940,37176,21190,24583,25319],"weekly_hist":[510,680,850,1360,2846,3793,4744,7590,4041,5388,6735,10776,5576,7436,9293,14871,3178,4239,5297,8476,3688,4915,6146,9834,3798,5063,6331,10127],"jul_actual_weekly":[3798,5063,6331,10127],"jul_total":25319,"champion_model":"XGBoost","champion_mape":3.31,"champion_mae":262.9,"champion_rmse":403.5,"sarima_spec":"SARIMAX(0, 1, 0)x(1, 1, 0, 4)","models":{"Linear Regression":{"MAPE":3.34,"MAE":231.8,"RMSE":271.7,"test_preds":[3723,4909,6086,9673],"aug_preds":[3843,5066,6279,9976],"aug_total":25166},"Decomposition MA":{"MAPE":11.05,"MAE":806.7,"RMSE":1052.6,"test_preds":[4168,4907,5538,8219],"aug_preds":[4341,5202,5965,8965],"aug_total":24473},"Prophet":{"MAPE":6.13,"MAE":368.0,"RMSE":378.7,"test_preds":[3498,4775,5960,9615],"aug_preds":[3669,4981,6226,10033],"aug_total":24909},"XGBoost":{"MAPE":3.31,"MAE":262.9,"RMSE":403.5,"test_preds":[3917,5051,6465,9340],"aug_preds":[4285,5138,6279,10086],"aug_total":25788},"SARIMA":{"MAPE":5.14,"MAE":293.5,"RMSE":294.6,"test_preds":[4069,5351,6610,10463],"aug_preds":[4029,5371,6716,10744],"aug_total":26861}},"aug_forecast_weekly":[4285,5138,6279,10086],"aug_forecast_total":25788,"mom_aug_vs_jul_pct":1.85,"inventory":{"storage":"Ambient / Dry","perishability":"Non-Perishable","shelf_life_days":180,"lead_time_days":3,"service_level_pct":92,"z_score":1.405,"avg_daily_demand":921.0,"w4_daily_demand":1440.9,"weekly_std":2917.3,"daily_std":1102.7,"forecast_rmse_daily":152.5,"safety_stock":2684,"rop_base":5447,"rop_w4_peak":7007,"restock_freq":"Weekly (Mon & Thu)","restock_strategy":"High promo/event elasticity (Ramadan +38%); maintain lean W1\u2013W2 stock, boost W4 at Hub C, D, E."},"hub_shares":{"A":11.76,"B":11.76,"C":26.47,"D":26.47,"E":23.53}},"J. Susu & Olahan Susu":{"category":"J. Susu & Olahan Susu","short":"Susu & Olahan","abc":"A","hist_total":311949,"hist_share_pct":14.5,"monthly_hist":[13100,27770,41380,63723,51618,54717,59641],"weekly_hist":[1965,2620,3275,5240,4165,5554,6943,11108,6207,8276,10345,16552,9559,12745,15930,25489,7743,10324,12905,20646,8208,10944,13680,21885,8946,11929,14910,23856],"jul_actual_weekly":[8946,11929,14910,23856],"jul_total":59641,"champion_model":"SARIMA","champion_mape":3.22,"champion_mae":480.9,"champion_rmse":513.8,"sarima_spec":"SARIMAX(0, 1, 0)x(1, 1, 0, 4)","models":{"Linear Regression":{"MAPE":4.21,"MAE":554.7,"RMSE":642.2,"test_preds":[9747,12326,14806,22940],"aug_preds":[10295,13095,15792,24539],"aug_total":63721},"Decomposition MA":{"MAPE":10.32,"MAE":1870.6,"RMSE":2471.7,"test_preds":[9118,11081,12865,19440],"aug_preds":[9710,11922,13958,21243],"aug_total":56832},"Prophet":{"MAPE":5.07,"MAE":815.5,"RMSE":942.2,"test_preds":[8618,11420,14048,22294],"aug_preds":[9375,12480,15457,24658],"aug_total":61970},"XGBoost":{"MAPE":5.07,"MAE":894.1,"RMSE":1190.8,"test_preds":[8649,11881,13720,21815],"aug_preds":[9829,12406,14836,23691],"aug_total":60761},"SARIMA":{"MAPE":3.22,"MAE":480.9,"RMSE":513.8,"test_preds":[8658,11544,14430,23085],"aug_preds":[9824,13101,16374,26199],"aug_total":65499}},"aug_forecast_weekly":[9824,13101,16374,26199],"aug_forecast_total":65498,"mom_aug_vs_jul_pct":9.82,"inventory":{"storage":"Chilled (2\u20136\u00b0C)","perishability":"Perishable","shelf_life_days":10,"lead_time_days":2,"service_level_pct":95,"z_score":1.645,"avg_daily_demand":2339.2,"w4_daily_demand":3742.7,"weekly_std":5786.4,"daily_std":2187.1,"forecast_rmse_daily":194.2,"safety_stock":5088,"rop_base":9767,"rop_w4_peak":12574,"restock_freq":"Every 2 Days","restock_strategy":"FEFO (First-Expired-First-Out) rotation; pre-position chiller stock at Hub E, D, C before W4."},"hub_shares":{"A":13.74,"B":11.45,"C":22.9,"D":25.19,"E":26.72}}}};
+
+const CAT_KEYS = Object.keys(DATA.categories);
+const MODEL_NAMES = ['Linear Regression', 'Decomposition MA', 'Prophet', 'XGBoost', 'SARIMA'];
+const MODEL_COLORS = {
+  'Linear Regression': 'var(--chart-1)',
+  'Decomposition MA': 'var(--chart-4)',
+  'Prophet': 'var(--chart-3)',
+  'XGBoost': 'var(--chart-2)',
+  'SARIMA': 'var(--chart-5)'
+};
+
+const state = {
+  activeTab: 'overview',
+  ovCategory: 'ALL',
+  modCategory: 'H. Sayur & Buah',
+  visibleModels: new Set(MODEL_NAMES),
+  matrixMetric: 'MAPE',
+  simSL: 'default',
+  simLT: 0,
+  simUplift: 0,
+  invTier: 'ALL',
+  activeHub: 'E'
+};
+
+const fmt = n => Math.round(n).toLocaleString('en-US');
+const fmtDec = (n, d=1) => Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmtK = n => n >= 100000 ? (n/1000).toFixed(0)+'k' : n >= 1000 ? (n/1000).toFixed(1)+'k' : String(Math.round(n));
+
+// Theme Toggle
+const themeBtn = document.getElementById('btn-theme');
+function applyTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  themeBtn.textContent = t === 'dark' ? 'Light Mode' : 'Dark Mode';
+  try { localStorage.setItem('qcomm_theme', t); } catch(e) {}
+}
+themeBtn.addEventListener('click', () => {
+  const cur = document.documentElement.getAttribute('data-theme');
+  applyTheme(cur === 'dark' ? 'light' : 'dark');
+});
+try {
+  const saved = localStorage.getItem('qcomm_theme');
+  if (saved === 'dark' || saved === 'light') applyTheme(saved);
+} catch(e) {}
+
+// Tooltip
+const tipEl = document.getElementById('tooltip');
+function showTip(evt, html) { tipEl.innerHTML = html; tipEl.classList.add('show'); moveTip(evt); }
+function moveTip(evt) {
+  const pad = 12; let x = evt.clientX + pad, y = evt.clientY + pad;
+  const r = tipEl.getBoundingClientRect();
+  if (x + r.width > window.innerWidth - 8) x = evt.clientX - r.width - pad;
+  if (y + r.height > window.innerHeight - 8) y = evt.clientY - r.height - pad;
+  tipEl.style.left = Math.max(8, x) + 'px'; tipEl.style.top = Math.max(8, y) + 'px';
+}
+function hideTip() { tipEl.classList.remove('show'); }
+function bindTips(container) {
+  container.querySelectorAll('[data-tip]').forEach(el => {
+    el.addEventListener('mouseenter', e => showTip(e, el.getAttribute('data-tip')));
+    el.addEventListener('mousemove', moveTip);
+    el.addEventListener('mouseleave', hideTip);
+  });
+}
+
+function getSimInv(catKey) {
+  const c = DATA.categories[catKey], inv = c.inventory;
+  const mult = 1 + state.simUplift / 100;
+  const augWeekly = c.aug_forecast_weekly.map(v => Math.round(v * mult));
+  const augTotal = augWeekly.reduce((a,b) => a+b, 0);
+  const L = inv.lead_time_days + state.simLT;
+  const Z = state.simSL === 'default' ? inv.z_score : parseFloat(state.simSL);
+  const slPct = state.simSL === 'default' ? inv.service_level_pct : (Z < 1.4 ? 90 : Z < 1.8 ? 95 : Z < 2.2 ? 98 : 99);
+  const ss = Math.ceil(Z * (inv.daily_std * mult) * Math.sqrt(L));
+  const ropBase = Math.ceil((augTotal / 28) * L + ss);
+  const ropW4 = Math.ceil((augWeekly[3] / 7) * L + ss);
+  return { augWeekly, augTotal, L, Z, slPct, ss, ropBase, ropW4 };
+}
+
+function renderMainTimeSeries() {
+  const container = document.getElementById('chart-main-ts');
+  const isAll = state.ovCategory === 'ALL';
+  const hist = isAll ? DATA.eda.agg_weekly_hist : DATA.categories[state.ovCategory].weekly_hist;
+  const fcst = isAll ? DATA.eda.agg_aug_weekly : DATA.categories[state.ovCategory].aug_forecast_weekly;
+  const labels = DATA.eda.weekly_labels, series = [...hist, ...fcst];
+  const maxVal = Math.max(...series) * 1.13;
+  const W = 900, H = 290, padL = 58, padR = 20, padT = 26, padB = 42;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const x = i => padL + (i / 31) * plotW, y = v => padT + plotH - (v / maxVal) * plotH;
+
+  let grid = '';
+  for (let g = 0; g <= 4; g++) {
+    const val = (maxVal / 4) * g, yy = y(val);
+    grid += `<line x1="${padL}" y1="${yy}" x2="${W-padR}" y2="${yy}" stroke="var(--border)" stroke-dasharray="3,3"/>`;
+    grid += `<text x="${padL-8}" y="${yy+4}" text-anchor="end" font-size="12" fill="var(--text-muted)">${fmtK(val)}</text>`;
+  }
+  const testX1 = x(23.5), testX2 = x(27.5), fcX2 = x(31) + 8;
+  const zones = `
+    <rect x="${testX1}" y="${padT}" width="${testX2-testX1}" height="${plotH}" fill="var(--warning)" opacity="0.11"/>
+    <rect x="${testX2}" y="${padT}" width="${fcX2-testX2}" height="${plotH}" fill="var(--success)" opacity="0.12"/>
+    <text x="${(testX1+testX2)/2}" y="${padT+14}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--warning)">Test (Jul)</text>
+    <text x="${(testX2+fcX2)/2}" y="${padT+14}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--success)">Aug Fcst</text>
+  `;
+  const ramX = x(15), ramY = y(series[15]);
+  const ramAnnot = `
+    <line x1="${ramX}" y1="${ramY-6}" x2="${ramX}" y2="${padT+16}" stroke="var(--error)" stroke-dasharray="2,2"/>
+    <text x="${ramX}" y="${padT+12}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--error)">Ramadan Apr W4 (${fmtK(series[15])})</text>
+  `;
+  const histPts = hist.map((v,i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const fcstPts = [`${x(27).toFixed(1)},${y(hist[27]).toFixed(1)}`, ...fcst.map((v,j) => `${x(28+j).toFixed(1)},${y(v).toFixed(1)}`)].join(' ');
+  const areaPts = `${x(0).toFixed(1)},${y(0).toFixed(1)} ${histPts} ${x(27).toFixed(1)},${y(0).toFixed(1)}`;
+  let xLabels = '', dots = '';
+  [0,4,8,12,16,20,24,28].forEach((idx, m) => {
+    const ml = ['Jan 22','Feb 22','Mar 22','Apr 22','May 22','Jun 22','Jul 22','Aug 22'][m];
+    xLabels += `<text x="${x(idx+1.5)}" y="${H-14}" text-anchor="middle" font-size="12" fill="var(--text-muted)">${ml}</text>`;
+  });
+  series.forEach((v, i) => {
+    const isFc = i >= 28, isTest = i >= 24 && i <= 27;
+    const tag = isFc ? 'Aug 2022 Forecast' : (isTest ? 'Jul 2022 Test Actual' : 'Train Actual');
+    const col = isFc ? 'var(--chart-2)' : 'var(--chart-1)';
+    const tip = `<strong>${labels[i]}</strong><br/>${tag}: <b>${fmt(v)} units</b>`;
+    dots += `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${i%4===3?4.2:3}" fill="${col}" stroke="var(--surface)" stroke-width="1.2" data-tip="${tip.replace(/"/g,'&quot;')}" style="cursor:pointer"/>`;
+  });
+  container.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="min-width:660px;">${grid}${zones}${ramAnnot}<polygon points="${areaPts}" fill="var(--chart-1)" opacity="0.10"/><polyline points="${histPts}" fill="none" stroke="var(--chart-1)" stroke-width="2.4" stroke-linejoin="round"/><polyline points="${fcstPts}" fill="none" stroke="var(--chart-2)" stroke-width="2.6" stroke-dasharray="6,4" stroke-linejoin="round"/>${xLabels}${dots}</svg>`;
+  bindTips(container);
+}
+
+function renderMonthlyBars() {
+  const container = document.getElementById('chart-monthly-bars');
+  const vals = [...DATA.eda.monthly_actuals, DATA.meta.aug_forecast_qty], labels = DATA.eda.monthly_labels;
+  const maxVal = Math.max(...vals) * 1.18;
+  const W = 620, H = 250, padL = 52, padR = 16, padT = 26, padB = 38;
+  const plotW = W - padL - padR, plotH = H - padT - padB, bw = plotW / vals.length;
+  let svg = '';
+  for (let g = 0; g <= 4; g++) {
+    const v = (maxVal / 4) * g, yy = padT + plotH - (v / maxVal) * plotH;
+    svg += `<line x1="${padL}" y1="${yy}" x2="${W-padR}" y2="${yy}" stroke="var(--border)" stroke-dasharray="3,3"/>`;
+    svg += `<text x="${padL-6}" y="${yy+4}" text-anchor="end" font-size="12" fill="var(--text-muted)">${fmtK(v)}</text>`;
+  }
+  vals.forEach((v, i) => {
+    const barH = (v / maxVal) * plotH, bx = padL + i * bw + bw * 0.18, barW = bw * 0.64, by = padT + plotH - barH;
+    const fill = i === 7 ? 'var(--chart-2)' : (i === 3 ? 'var(--warning)' : 'var(--chart-1)');
+    const mom = i > 0 ? ((v - vals[i-1]) / vals[i-1] * 100) : null;
+    const tip = `<strong>${labels[i]}</strong><br/>Volume: <b>${fmt(v)} units</b><br/>MoM: ${mom===null?'Base':`${mom>=0?'+':''}${mom.toFixed(1)}%`}`;
+    svg += `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="4" fill="${fill}" opacity="0.9" data-tip="${tip.replace(/"/g,'&quot;')}" style="cursor:pointer"/>`;
+    svg += `<text x="${(bx+barW/2).toFixed(1)}" y="${(by-6).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--text)">${fmtK(v)}</text>`;
+    svg += `<text x="${(bx+barW/2).toFixed(1)}" y="${H-14}" text-anchor="middle" font-size="12" fill="var(--text-muted)">${labels[i].replace(' (Fcst)','*')}</text>`;
+  });
+  container.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="min-width:460px;">${svg}</svg>`;
+  bindTips(container);
+}
+
+function renderWeeklyWave() {
+  const container = document.getElementById('chart-weekly-wave');
+  const items = [{w:'W1',pct:15,qty:322816,mult:'1.00×'},{w:'W2',pct:20,qty:430402,mult:'1.33×'},{w:'W3',pct:25,qty:538018,mult:'1.67×'},{w:'W4',pct:40,qty:860800,mult:'2.67×'}];
+  const W = 420, H = 205, padL = 24, padR = 16, padT = 26, padB = 36, plotW = W - padL - padR, plotH = H - padT - padB, bw = plotW / 4;
+  let svg = '';
+  items.forEach((d, i) => {
+    const barH = (d.pct / 46) * plotH, bx = padL + i * bw + bw * 0.18, barW = bw * 0.64, by = padT + plotH - barH;
+    const tip = `<strong>${d.w} Intra-Month Share</strong><br/>Share: <b>${d.pct.toFixed(1)}%</b> (${d.mult} W1)<br/>Jan–Jul Total: ${fmt(d.qty)} units`;
+    svg += `<rect x="${bx}" y="${by}" width="${barW}" height="${barH}" rx="4" fill="${d.w==='W4'?'var(--warning)':'var(--chart-1)'}" opacity="0.9" data-tip="${tip.replace(/"/g,'&quot;')}" style="cursor:pointer"/>`;
+    svg += `<text x="${bx+barW/2}" y="${by-6}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--text)">${d.pct}%</text>`;
+    svg += `<text x="${bx+barW/2}" y="${H-14}" text-anchor="middle" font-size="12" fill="var(--text-muted)">${d.w} (${d.mult})</text>`;
+  });
+  container.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${svg}</svg>`;
+  bindTips(container);
+}
+
+function renderPareto() {
+  const container = document.getElementById('chart-pareto');
+  const sorted = CAT_KEYS.map(k => DATA.categories[k]).sort((a,b) => b.hist_total - a.hist_total);
+  const maxVal = sorted[0].hist_total, W = 620, rowH = 27, padL = 152, padR = 110, padT = 10, H = padT + sorted.length * rowH + 10, barMaxW = W - padL - padR;
+  let svg = '';
+  sorted.forEach((c, i) => {
+    const yy = padT + i * rowH, bw = (c.hist_total / maxVal) * barMaxW;
+    const fill = c.abc === 'A' ? 'var(--chart-1)' : (c.abc === 'B' ? 'var(--chart-2)' : 'var(--chart-4)');
+    const tip = `<strong>${c.category}</strong><br/>ABC Class: <b>${c.abc}</b><br/>Jan–Jul Total: ${fmt(c.hist_total)} (${c.hist_share_pct}%)<br/>Aug Fcst: ${fmt(c.aug_forecast_total)} (${c.mom_aug_vs_jul_pct>=0?'+':''}${c.mom_aug_vs_jul_pct}%)`;
+    svg += `<text x="${padL-8}" y="${yy+16}" text-anchor="end" font-size="12" fill="var(--text)">${c.short}</text>`;
+    svg += `<rect x="${padL}" y="${yy+4}" width="${bw.toFixed(1)}" height="16" rx="3" fill="${fill}" opacity="0.9" data-tip="${tip.replace(/"/g,'&quot;')}" style="cursor:pointer"/>`;
+    svg += `<text x="${(padL+bw+6).toFixed(1)}" y="${yy+16}" font-size="12" fill="var(--text-muted)">${fmtK(c.hist_total)} (${c.hist_share_pct}% • ${c.abc})</text>`;
+  });
+  container.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="min-width:480px;">${svg}</svg>`;
+  bindTips(container);
+}
+
+function renderOutliersTable() {
+  document.getElementById('tbl-outliers').innerHTML = DATA.eda.outliers.map(o => `
+    <tr>
+      <td style="font-weight:600">${o.short}</td>
+      <td class="num nowrap">${o.period}</td>
+      <td class="r num" style="font-weight:600">${fmt(o.qty)}</td>
+      <td class="r num text-muted">${fmt(o.iqr_upper)}</td>
+      <td class="r num text-warning" style="font-weight:600">${o.z_score.toFixed(2)}σ</td>
+      <td class="nowrap"><span class="badge">${o.iqr_flag ? 'IQR + Z' : 'Z ≥ 2.0'}</span></td>
+      <td class="text-muted">${o.root_cause}</td>
+    </tr>
+  `).join('');
+}
+
+function renderModelBenchmark() {
+  const container = document.getElementById('chart-model-bench');
+  const rows = [{ model: 'Champion Ensemble', avg_mape: DATA.meta.champion_avg_mape, isChamp: true }, ...DATA.model_benchmark.slice().sort((a,b) => a.avg_mape - b.avg_mape)];
+  const maxV = 16, W = 560, rowH = 26, padL = 148, padR = 72, padT = 8, H = padT + rows.length * rowH + 8, barMaxW = W - padL - padR;
+  let svg = '';
+  rows.forEach((r, i) => {
+    const yy = padT + i * rowH, bw = (r.avg_mape / maxV) * barMaxW, fill = r.isChamp ? 'var(--success)' : MODEL_COLORS[r.model];
+    const tip = `<strong>${r.model}</strong><br/>Mean Test MAPE: <b>${r.avg_mape.toFixed(2)}%</b>`;
+    svg += `<text x="${padL-8}" y="${yy+16}" text-anchor="end" font-size="12" font-weight="${r.isChamp?'700':'400'}" fill="var(--text)">${r.model}</text>`;
+    svg += `<rect x="${padL}" y="${yy+4}" width="${bw.toFixed(1)}" height="16" rx="3" fill="${fill}" opacity="0.9" data-tip="${tip.replace(/"/g,'&quot;')}" style="cursor:pointer"/>`;
+    svg += `<text x="${(padL+bw+6).toFixed(1)}" y="${yy+16}" font-size="12" font-weight="600" fill="var(--text)">${r.avg_mape.toFixed(2)}%</text>`;
+  });
+  container.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="min-width:420px;">${svg}</svg>`;
+  bindTips(container);
+
+  document.getElementById('tbl-model-bench').innerHTML = DATA.model_benchmark.slice().sort((a,b) => a.avg_mape - b.avg_mape).map(m => `
+    <tr>
+      <td style="font-weight:600;display:flex;align-items:center;gap:8px;"><span class="dot" style="background:${MODEL_COLORS[m.model]}"></span>${m.model}</td>
+      <td class="r num" style="font-weight:700">${m.avg_mape.toFixed(2)}%</td>
+      <td class="r num text-muted">${m.median_mape.toFixed(2)}%</td>
+      <td class="r num">${fmtDec(m.avg_mae,1)}</td>
+      <td class="r num">${fmtDec(m.avg_rmse,1)}</td>
+      <td class="r num" style="font-weight:700">${m.category_wins} / 10</td>
+    </tr>
+  `).join('');
+}
+
+function renderCategoryBacktest() {
+  const c = DATA.categories[state.modCategory], container = document.getElementById('chart-cat-backtest');
+  const labels = DATA.eda.weekly_labels.slice(16), actuals = c.weekly_hist.slice(16);
+  let allVals = [...actuals];
+  MODEL_NAMES.forEach(m => { if (state.visibleModels.has(m)) allVals.push(...c.models[m].test_preds, ...c.models[m].aug_preds); });
+  const maxVal = Math.max(...allVals) * 1.12, W = 880, H = 270, padL = 58, padR = 36, padT = 26, padB = 42;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const x = i => padL + (i / 15) * plotW, y = v => padT + plotH - (v / maxVal) * plotH;
+
+  let svg = '';
+  for (let g = 0; g <= 4; g++) {
+    const val = (maxVal / 4) * g, yy = y(val);
+    svg += `<line x1="${padL}" y1="${yy}" x2="${W-padR}" y2="${yy}" stroke="var(--border)" stroke-dasharray="3,3"/>`;
+    svg += `<text x="${padL-8}" y="${yy+4}" text-anchor="end" font-size="12" fill="var(--text-muted)">${fmtK(val)}</text>`;
+  }
+  svg += `<rect x="${x(7.5)}" y="${padT}" width="${x(11.5)-x(7.5)}" height="${plotH}" fill="var(--warning)" opacity="0.11"/>`;
+  svg += `<rect x="${x(11.5)}" y="${padT}" width="${x(15)-x(11.5)+10}" height="${plotH}" fill="var(--success)" opacity="0.12"/>`;
+  svg += `<text x="${x(9.5)}" y="${padT+14}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--warning)">Jul Holdout Test</text>`;
+  svg += `<text x="${x(13.5)}" y="${padT+14}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--success)">Aug 2022 Forecast</text>`;
+
+  MODEL_NAMES.forEach(m => {
+    if (!state.visibleModels.has(m)) return;
+    const isChamp = m === c.champion_model, ptsArr = [...c.models[m].test_preds, ...c.models[m].aug_preds];
+    svg += `<polyline points="${ptsArr.map((v,j)=>`${x(8+j).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}" fill="none" stroke="${MODEL_COLORS[m]}" stroke-width="${isChamp?2.8:1.6}" stroke-dasharray="${isChamp?'none':'5,3'}" opacity="${isChamp?1:0.75}"/>`;
+    ptsArr.forEach((v, j) => {
+      const idx = 8 + j, tip = `<strong>${m}${isChamp?' ★ Champion':''}</strong><br/>${labels[idx]}: <b>${fmt(v)}</b>${idx<12?`<br/>Actual: ${fmt(actuals[idx])}`:''}`;
+      svg += `<circle cx="${x(idx).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${isChamp?3.8:2.6}" fill="${MODEL_COLORS[m]}" data-tip="${tip.replace(/"/g,'&quot;')}" style="cursor:pointer"/>`;
+    });
+  });
+
+  svg += `<polyline points="${actuals.map((v,i)=>`${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--text)" stroke-width="2.6"/>`;
+  actuals.forEach((v, i) => {
+    const tip = `<strong>Actual (${c.short})</strong><br/>${labels[i]}: <b>${fmt(v)} units</b>`;
+    svg += `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.4" fill="var(--text)" stroke="var(--surface)" stroke-width="1.2" data-tip="${tip.replace(/"/g,'&quot;')}" style="cursor:pointer"/>`;
+  });
+  labels.forEach((lb, i) => { if (i % 2 === 0 || i === 15) svg += `<text x="${x(i)}" y="${H-14}" text-anchor="middle" font-size="12" fill="var(--text-muted)">${lb.replace(' 22','')}</text>`; });
+  container.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="min-width:640px;">${svg}</svg>`;
+  bindTips(container);
+
+  document.getElementById('tbl-cat-models').innerHTML = MODEL_NAMES.map(m => {
+    const mm = c.models[m], isChamp = m === c.champion_model;
+    return `<tr class="${isChamp?'tr-highlight':''}">
+      <td class="nowrap"><span class="dot" style="background:${MODEL_COLORS[m]};margin-right:7px;"></span>${m} ${isChamp?'<span class="badge-champ" style="margin-left:6px;">Champion</span>':''}</td>
+      <td class="r num ${isChamp?'text-success':''}">${mm.MAPE.toFixed(2)}%</td>
+      <td class="r num">${fmtDec(mm.MAE,1)}</td>
+      <td class="r num">${fmtDec(mm.RMSE,1)}</td>
+      ${mm.aug_preds.map(v=>`<td class="r num">${fmt(v)}</td>`).join('')}
+      <td class="r num" style="font-weight:700">${fmt(mm.aug_total)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderEvalMatrix() {
+  const metric = state.matrixMetric;
+  document.querySelectorAll('.mat-metric-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.metric === metric));
+  document.getElementById('tbl-eval-matrix').innerHTML = CAT_KEYS.map(k => {
+    const c = DATA.categories[k], bestVal = Math.min(...MODEL_NAMES.map(m => c.models[m][metric]));
+    const cells = MODEL_NAMES.map(m => {
+      const val = c.models[m][metric], isBest = val === bestVal;
+      return `<td class="r num ${isBest?'text-success':''}" style="${isBest?'font-weight:700;background:var(--surface-subtle);':'color:var(--text-muted);'}">${metric==='MAPE'?val.toFixed(2)+'%':fmtDec(val,1)}</td>`;
+    }).join('');
+    return `<tr><td style="font-weight:600" class="nowrap">${c.short}</td>${cells}<td class="nowrap"><span class="badge">${c.champion_model}</span></td></tr>`;
+  }).join('');
+}
+
+function renderInventoryTab() {
+  document.getElementById('sim-sl-val').textContent = state.simSL === 'default' ? 'Category Default' : (state.simSL==='1.282'?'90% (Z=1.28)':state.simSL==='1.645'?'95% (Z=1.65)':state.simSL==='2.054'?'98% (Z=2.05)':'99% (Z=2.33)');
+  document.getElementById('sim-lt-val').textContent = `+${state.simLT} days`;
+  document.getElementById('sim-uplift-val').textContent = `${state.simUplift>=0?'+':''}${state.simUplift}%`;
+
+  let totFc = 0, totSS = 0, totRop = 0, totRop4 = 0;
+  const rows = CAT_KEYS.map(k => {
+    const c = DATA.categories[k], sim = getSimInv(k);
+    totFc += sim.augTotal; totSS += sim.ss; totRop += sim.ropBase; totRop4 += sim.ropW4;
+    return { c, sim };
+  });
+  document.getElementById('sim-kpi-fcst').textContent = fmt(totFc);
+  document.getElementById('sim-kpi-ss').textContent = fmt(totSS);
+  document.getElementById('sim-kpi-rop').textContent = fmt(totRop);
+  document.getElementById('sim-kpi-rop4').textContent = fmt(totRop4);
+
+  const chartEl = document.getElementById('chart-ss-rop');
+  const sorted = rows.slice().sort((a,b) => b.sim.ropW4 - a.sim.ropW4), maxV = sorted[0].sim.ropW4 * 1.15;
+  const W = 860, rowH = 30, padL = 152, padR = 134, padT = 14, H = padT + sorted.length * rowH + 10, barMaxW = W - padL - padR;
+  let svg = '';
+  sorted.forEach(({ c, sim }, i) => {
+    const yy = padT + i * rowH, ssW = (sim.ss / maxV) * barMaxW, ltW = ((sim.ropBase - sim.ss) / maxV) * barMaxW, w4X = padL + (sim.ropW4 / maxV) * barMaxW;
+    const tip = `<strong>${c.category}</strong><br/>Safety Stock: <b>${fmt(sim.ss)}</b><br/>Base LT Demand (${sim.L}d): <b>${fmt(sim.ropBase-sim.ss)}</b><br/>Base ROP: <b>${fmt(sim.ropBase)}</b><br/>W4 Peak ROP: <b>${fmt(sim.ropW4)}</b>`;
+    svg += `<text x="${padL-8}" y="${yy+17}" text-anchor="end" font-size="12" fill="var(--text)">${c.short}</text>`;
+    svg += `<rect x="${padL}" y="${yy+5}" width="${ssW.toFixed(1)}" height="16" rx="2" fill="var(--chart-1)" opacity="0.9" data-tip="${tip.replace(/"/g,'&quot;')}" style="cursor:pointer"/>`;
+    svg += `<rect x="${(padL+ssW).toFixed(1)}" y="${yy+5}" width="${ltW.toFixed(1)}" height="16" rx="2" fill="var(--chart-2)" opacity="0.88" data-tip="${tip.replace(/"/g,'&quot;')}" style="cursor:pointer"/>`;
+    svg += `<line x1="${(padL+ssW+ltW).toFixed(1)}" y1="${yy+13}" x2="${w4X.toFixed(1)}" y2="${yy+13}" stroke="var(--warning)" stroke-width="2" stroke-dasharray="3,2"/>`;
+    svg += `<circle cx="${w4X.toFixed(1)}" cy="${yy+13}" r="4.2" fill="var(--warning)" data-tip="${tip.replace(/"/g,'&quot;')}" style="cursor:pointer"/>`;
+    svg += `<text x="${(w4X+8).toFixed(1)}" y="${yy+17}" font-size="12" fill="var(--text-muted)">${fmt(sim.ropBase)} → ${fmt(sim.ropW4)}</text>`;
+  });
+  chartEl.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="min-width:640px;">${svg}</svg>`;
+  bindTips(chartEl);
+
+  const filtered = state.invTier === 'ALL' ? rows : rows.filter(r => r.c.inventory.perishability === state.invTier);
+  document.getElementById('tbl-inv-master').innerHTML = filtered.sort((a,b) => b.sim.augTotal - a.sim.augTotal).map(({ c, sim }) => `
+    <tr>
+      <td class="nowrap"><div style="font-weight:600">${c.short}</div><div class="text-muted" style="font-size:11.5px;">Class ${c.abc} • ${c.champion_model} (${c.champion_mape}%)</div></td>
+      <td class="nowrap"><div>${c.inventory.storage}</div><div class="text-muted" style="font-size:11.5px;">${c.inventory.perishability} • ${c.inventory.shelf_life_days}d</div></td>
+      <td class="r num nowrap"><div style="font-weight:700">${fmt(sim.augTotal)}</div><div class="${c.mom_aug_vs_jul_pct>=0?'text-success':'text-warning'}" style="font-size:11.5px;">${c.mom_aug_vs_jul_pct>=0?'+':''}${c.mom_aug_vs_jul_pct}%</div></td>
+      <td class="r num nowrap text-muted">${sim.augWeekly.map(v=>fmtK(v)).join(' / ')}</td>
+      <td class="r num nowrap">${sim.L}d / ${sim.slPct}%</td>
+      <td class="r num text-chart-1" style="font-weight:700">${fmt(sim.ss)}</td>
+      <td class="r num text-chart-2" style="font-weight:700">${fmt(sim.ropBase)}</td>
+      <td class="r num text-warning" style="font-weight:700">${fmt(sim.ropW4)}</td>
+      <td style="min-width:220px;"><div style="font-weight:600">${c.inventory.restock_freq}</div><div class="text-muted" style="font-size:11.5px;">${c.inventory.restock_strategy}</div></td>
+    </tr>
+  `).join('');
+}
+
+function renderHubsTab() {
+  document.getElementById('tbl-hub-heatmap').innerHTML = CAT_KEYS.map(k => {
+    const c = DATA.categories[k], maxS = Math.max(...Object.values(c.hub_shares));
+    const cells = ['A','B','C','D','E'].map(h => {
+      const s = c.hub_shares[h], strong = s >= 25, isMax = s === maxS;
+      return `<td class="r num" style="${strong?'font-weight:700;background:color-mix(in srgb, var(--chart-1) 16%, transparent);':'color:var(--text-muted);'}">${s.toFixed(1)}%${isMax?' ★':''}</td>`;
+    }).join('');
+    return `<tr><td style="font-weight:600" class="nowrap">${c.short}</td>${cells}</tr>`;
+  }).join('');
+
+  const stEl = document.getElementById('chart-hub-storage'), hubsArr = ['A','B','C','D','E'].map(h => DATA.hubs[h]);
+  const maxH = Math.max(...hubsArr.map(h => h.aug_forecast)) * 1.12, W = 440, rowH = 38, padL = 56, padR = 68, padT = 8, H = padT + hubsArr.length * rowH + 8, barMaxW = W - padL - padR;
+  let svg = '';
+  hubsArr.forEach((h, i) => {
+    const yy = padT + i * rowH, fW = (h.storage_mix['Fresh/Chilled']/maxH)*barMaxW, zW = (h.storage_mix['Frozen']/maxH)*barMaxW, aW = (h.storage_mix['Ambient']/maxH)*barMaxW;
+    const tip = `<strong>${h.hub} (${h.aug_share_pct}% share)</strong><br/>Fresh/Chilled: ${fmt(h.storage_mix['Fresh/Chilled'])} (${(h.storage_mix['Fresh/Chilled']/h.aug_forecast*100).toFixed(1)}%)<br/>Frozen: ${fmt(h.storage_mix['Frozen'])} (${(h.storage_mix['Frozen']/h.aug_forecast*100).toFixed(1)}%)<br/>Ambient: ${fmt(h.storage_mix['Ambient'])} (${(h.storage_mix['Ambient']/h.aug_forecast*100).toFixed(1)}%)`;
+    svg += `<text x="${padL-8}" y="${yy+19}" text-anchor="end" font-size="12" font-weight="600" fill="var(--text)">${h.hub}</text>`;
+    svg += `<rect x="${padL}" y="${yy+6}" width="${fW.toFixed(1)}" height="20" fill="var(--chart-2)" opacity="0.9" data-tip="${tip.replace(/"/g,'&quot;')}" style="cursor:pointer"/>`;
+    svg += `<rect x="${(padL+fW).toFixed(1)}" y="${yy+6}" width="${zW.toFixed(1)}" height="20" fill="var(--chart-1)" opacity="0.9" data-tip="${tip.replace(/"/g,'&quot;')}" style="cursor:pointer"/>`;
+    svg += `<rect x="${(padL+fW+zW).toFixed(1)}" y="${yy+6}" width="${aW.toFixed(1)}" height="20" fill="var(--chart-4)" opacity="0.9" data-tip="${tip.replace(/"/g,'&quot;')}" style="cursor:pointer"/>`;
+    svg += `<text x="${(padL+fW+zW+aW+6).toFixed(1)}" y="${yy+19}" font-size="12" font-weight="600" fill="var(--text)">${fmtK(h.aug_forecast)}</text>`;
+  });
+  stEl.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${svg}</svg>`;
+  bindTips(stEl);
+
+  const pillsEl = document.getElementById('hub-selector-pills');
+  pillsEl.innerHTML = ['A','B','C','D','E'].map(code => `<button type="button" class="seg-btn hub-pill ${state.activeHub===code?'active':''}" data-hub="${code}">Hub ${code}</button>`).join('');
+  pillsEl.querySelectorAll('.hub-pill').forEach(btn => btn.addEventListener('click', () => { state.activeHub = btn.dataset.hub; renderHubsTab(); }));
+
+  const h = DATA.hubs[state.activeHub];
+  const catRows = CAT_KEYS.map(k => {
+    const c = DATA.categories[k], share = c.hub_shares[state.activeHub] / 100;
+    const hAug = Math.round(c.aug_forecast_total * share), hW = c.aug_forecast_weekly.map(v => Math.round(v * share));
+    const hSS = Math.ceil(c.inventory.safety_stock * share), L = c.inventory.lead_time_days;
+    return { c, sharePct: c.hub_shares[state.activeHub], hAug, hW, hSS, hRop: Math.ceil((hAug/28)*L+hSS), hRopW4: Math.ceil((hW[3]/7)*L+hSS) };
+  }).sort((a,b) => b.hAug - a.hAug);
+
+  document.getElementById('hub-detail-panel').innerHTML = `
+    <div class="grid grid-12">
+      <div class="subpanel span-5" style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:15px;">${h.hub}</strong>
+          <span class="badge num">${h.aug_share_pct}% Network Share</span>
+        </div>
+        <div class="text-primary" style="font-weight:600;">${h.tier}</div>
+        <div class="text-muted"><strong>Top Categories:</strong> ${h.focus}</div>
+        <div style="padding-top:6px;border-top:1px solid var(--border);"><strong>Capacity &amp; Ops Action:</strong> ${h.capacity_action}</div>
+      </div>
+      <div class="span-7 grid grid-4">
+        <div class="subpanel"><div class="kpi-label">Aug 2022 Forecast</div><div style="font-size:1.25rem;font-weight:700" class="num">${fmt(h.aug_forecast)}</div><div class="kpi-meta text-success num">+${h.mom_pct}% vs Jul</div></div>
+        <div class="subpanel"><div class="kpi-label">Aug W4 Peak Load</div><div style="font-size:1.25rem;font-weight:700" class="num">${fmt(h.aug_weekly[3])}</div><div class="kpi-meta num">W1: ${fmt(h.aug_weekly[0])}</div></div>
+        <div class="subpanel"><div class="kpi-label">Hub Safety Stock</div><div style="font-size:1.25rem;font-weight:700" class="num text-chart-1">${fmt(h.total_safety_stock)}</div><div class="kpi-meta">Buffer Units</div></div>
+        <div class="subpanel"><div class="kpi-label">Hub ROP (Base → W4)</div><div style="font-size:1.25rem;font-weight:700" class="num text-warning">${fmt(h.total_rop_base)}</div><div class="kpi-meta num">W4: ${fmt(h.total_rop_w4)}</div></div>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Category</th><th>Storage</th><th class="r">Hub Share</th><th class="r">Aug Total</th><th class="r">W1</th><th class="r">W2</th><th class="r">W3</th><th class="r">W4 Peak</th><th class="r">Safety Stock</th><th class="r">Base ROP</th><th class="r">W4 ROP</th></tr>
+        </thead>
+        <tbody>
+          ${catRows.map(r => `<tr>
+            <td style="font-weight:600" class="nowrap">${r.c.short}</td>
+            <td class="text-muted nowrap">${r.c.inventory.storage}</td>
+            <td class="r num ${r.sharePct>=25?'text-primary':''}" style="${r.sharePct>=25?'font-weight:700':''}">${r.sharePct.toFixed(1)}%</td>
+            <td class="r num" style="font-weight:700">${fmt(r.hAug)}</td>
+            <td class="r num text-muted">${fmt(r.hW[0])}</td>
+            <td class="r num text-muted">${fmt(r.hW[1])}</td>
+            <td class="r num text-muted">${fmt(r.hW[2])}</td>
+            <td class="r num" style="font-weight:600">${fmt(r.hW[3])}</td>
+            <td class="r num text-chart-1" style="font-weight:600">${fmt(r.hSS)}</td>
+            <td class="r num text-chart-2" style="font-weight:600">${fmt(r.hRop)}</td>
+            <td class="r num text-warning" style="font-weight:700">${fmt(r.hRopW4)}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function downloadCSV(filename, rows) {
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click(); URL.revokeObjectURL(a.href);
+}
+document.getElementById('btn-export-master').addEventListener('click', () => {
+  const header = ['Category','ABC','Champion Model','Test MAPE (%)','Aug 2022 Forecast','Aug W1','Aug W2','Aug W3','Aug W4','Lead Time (d)','Service Level (%)','Safety Stock','Base ROP','W4 Peak ROP','Restock Cadence'];
+  downloadCSV('Aug2022_Category_Stock_Plan.csv', [header, ...CAT_KEYS.map(k => {
+    const c = DATA.categories[k], sim = getSimInv(k);
+    return [c.category, c.abc, c.champion_model, c.champion_mape, sim.augTotal, ...sim.augWeekly, sim.L, sim.slPct, sim.ss, sim.ropBase, sim.ropW4, c.inventory.restock_freq];
+  })]);
+});
+document.getElementById('btn-export-hub').addEventListener('click', () => {
+  const hCode = state.activeHub;
+  const header = ['Hub','Category','Storage','Hub Share (%)','Aug Total','Aug W1','Aug W2','Aug W3','Aug W4','Safety Stock','Base ROP','W4 Peak ROP'];
+  downloadCSV(`Aug2022_Hub_${hCode}_Restock_Plan.csv`, [header, ...CAT_KEYS.map(k => {
+    const c = DATA.categories[k], share = c.hub_shares[hCode] / 100;
+    const hAug = Math.round(c.aug_forecast_total * share), hW = c.aug_forecast_weekly.map(v => Math.round(v * share));
+    const hSS = Math.ceil(c.inventory.safety_stock * share), L = c.inventory.lead_time_days;
+    return [`Hub ${hCode}`, c.category, c.inventory.storage, c.hub_shares[hCode], hAug, ...hW, hSS, Math.ceil((hAug/28)*L+hSS), Math.ceil((hW[3]/7)*L+hSS)];
+  })]);
+});
+
+function init() {
+  const ovSel = document.getElementById('ov-cat-select'), modSel = document.getElementById('mod-cat-select');
+  CAT_KEYS.forEach(k => {
+    const c = DATA.categories[k];
+    ovSel.insertAdjacentHTML('beforeend', `<option value="${k}">${c.category}</option>`);
+    modSel.insertAdjacentHTML('beforeend', `<option value="${k}" ${k===state.modCategory?'selected':''}>${c.category} (★ ${c.champion_model})</option>`);
+  });
+  ovSel.addEventListener('change', e => { state.ovCategory = e.target.value; renderMainTimeSeries(); });
+  modSel.addEventListener('change', e => { state.modCategory = e.target.value; renderCategoryBacktest(); });
+
+  const togglesEl = document.getElementById('model-toggles');
+  togglesEl.innerHTML = `<span class="text-muted" style="font-weight:600;">Overlay Models:</span>` + MODEL_NAMES.map(m => `
+    <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none;">
+      <input type="checkbox" class="mod-chk" value="${m}" checked style="accent-color:var(--primary);" />
+      <span class="dot" style="background:${MODEL_COLORS[m]}"></span><span>${m}</span>
+    </label>
+  `).join('');
+  togglesEl.querySelectorAll('.mod-chk').forEach(chk => chk.addEventListener('change', e => {
+    if (e.target.checked) state.visibleModels.add(e.target.value); else state.visibleModels.delete(e.target.value);
+    renderCategoryBacktest();
+  }));
+
+  document.querySelectorAll('.mat-metric-btn').forEach(btn => btn.addEventListener('click', () => { state.matrixMetric = btn.dataset.metric; renderEvalMatrix(); }));
+  document.getElementById('sim-sl').addEventListener('change', e => { state.simSL = e.target.value; renderInventoryTab(); });
+  document.getElementById('sim-lt').addEventListener('input', e => { state.simLT = parseInt(e.target.value,10); renderInventoryTab(); });
+  document.getElementById('sim-uplift').addEventListener('input', e => { state.simUplift = parseInt(e.target.value,10); renderInventoryTab(); });
+  document.getElementById('inv-filter-tier').addEventListener('change', e => { state.invTier = e.target.value; renderInventoryTab(); });
+  document.getElementById('btn-reset-sim').addEventListener('click', () => {
+    state.simSL = 'default'; state.simLT = 0; state.simUplift = 0; state.invTier = 'ALL';
+    document.getElementById('sim-sl').value = 'default'; document.getElementById('sim-lt').value = '0';
+    document.getElementById('sim-uplift').value = '0'; document.getElementById('inv-filter-tier').value = 'ALL';
+    renderInventoryTab();
+  });
+  document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
+    const target = btn.dataset.tab; state.activeTab = target;
+    document.querySelectorAll('.tab-btn').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === target ? 'true' : 'false'));
+    ['overview','eda','models','inventory','hubs'].forEach(t => document.getElementById('tab-'+t).classList.toggle('hidden', t !== target));
+  }));
+
+  renderMainTimeSeries(); renderMonthlyBars(); renderWeeklyWave(); renderPareto();
+  renderOutliersTable(); renderModelBenchmark(); renderCategoryBacktest();
+  renderEvalMatrix(); renderInventoryTab(); renderHubsTab();
+}
+init();
+</script>
+</body>
+</html>
